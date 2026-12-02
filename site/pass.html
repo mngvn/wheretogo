@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Museum Pass</title>
+<meta name="description" content="Everything the Paris Museum Pass covers, most popular first, with which sites need a timeslot and a map">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✈</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="pass-page">
+<button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">◐</button>
+
+<nav class="pagetabs" aria-label="Pages">
+  <div class="wrap">
+    <a href="./">Itinerary</a>
+    <a href="map.html"><span class="tab-long">Paris </span>Map</a>
+    <a href="pass.html" aria-current="page"><span class="tab-long">Museum </span>Pass</a>
+    <a href="gear.html">Gear<span class="tab-long"> &amp; Insurance</span></a>
+  </div>
+</nav>
+
+<div class="passapp">
+  <div id="pmap" aria-label="Map of every Paris Museum Pass site"></div>
+
+  <div class="plist-col">
+    <header class="pass-head">
+      <div class="eyebrow">Paris Museum Pass · <span id="count"></span> sites</div>
+      <h1>What the pass covers</h1>
+      <p class="muted">Most popular first. <b class="bk-req">Book ahead</b> means you need a (free) timeslot even with the pass. Our plan skips the pass and uses the free first Sunday instead (see <a href="./#save">Ways to save</a>). This list is for deciding whether to add more museums.</p>
+      <div class="pass-facts">
+        <div><b id="p2"></b><span>2 days</span></div>
+        <div><b id="p4"></b><span>4 days</span></div>
+        <div><b id="p6"></b><span>6 days</span></div>
+      </div>
+      <p class="muted small">Prices are the most-cited 2026 figures, and sources vary. Days run consecutively from first use. The pass doesn't cover the Eiffel Tower, the Catacombs or temporary exhibitions.</p>
+    </header>
+
+    <div class="chips pass-chips" id="filters" role="group" aria-label="Filter sites"></div>
+    <div class="legend">
+      <span><i class="lg req"></i>Book ahead</span><span><i class="lg rec"></i>Booking recommended</span><span><i class="lg none"></i>Walk in</span><span><i class="lg plan"></i>On our plan</span><span><i class="lg home"></i>Our Airbnb</span>
+    </div>
+    <ol class="sites" id="sites"></ol>
+
+    <section class="pass-notes">
+      <h2>Good to know</h2>
+      <ul class="plain">
+        <li>Even with a timeslot, the pass gets you past the ticket desk, not the security line.</li>
+        <li>Activate the pass at your first museum. A 2-day pass started Thursday at 3pm runs until Saturday at 3pm.</li>
+        <li>Booking rules and opening days change. Check each museum's own site before going, especially in December around the holidays.</li>
+        <li>The official list is at <a href="https://www.parismuseumpass.fr/en" target="_blank" rel="noopener noreferrer">parismuseumpass.fr</a>. Its site blocks automated reading, so this page is built from multiple 2026 guides that agree, ranked roughly by annual visitor numbers.</li>
+      </ul>
+      <p class="muted small">Sources: <a href="https://www.visitparisregion.com/en/paris-museum-pass/musees-monuments-included" target="_blank" rel="noopener noreferrer">Visit Paris Region</a>,
+        <a href="https://www.artvisitguide.com/paris-museum-pass-worth-it-2026/" target="_blank" rel="noopener noreferrer">ArtVisitGuide</a>,
+        <a href="https://museumpedia.org/museums-by-city/paris-museum-pass/" target="_blank" rel="noopener noreferrer">Museumpedia</a>,
+        <a href="https://independenttravelcats.com/tips-buying-using-paris-museum-pass/" target="_blank" rel="noopener noreferrer">Independent Travel Cats</a>,
+        <a href="https://museumpassparisfrance.com/louvre/" target="_blank" rel="noopener noreferrer">Louvre &amp; the pass</a>,
+        <a href="https://www.paris-museumpass.com/how-to-use-the-paris-museum-pass-at-the-musee-dorsay-reservation-required-from-2026/" target="_blank" rel="noopener noreferrer">Orsay reservations 2026</a>.
+        Map data © OpenStreetMap contributors, imagery © Esri. Checked Dec 2, 2026.</p>
+    </section>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+const navH = () => document.documentElement.style.setProperty("--nav-h", document.querySelector(".pagetabs").offsetHeight + "px");
+navH(); window.addEventListener("resize", navH);
+const WALK_M_PER_MIN = 80;
+const BOOK = {
+  required:    { label: "Book ahead",           cls: "req" },
+  recommended: { label: "Booking recommended",  cls: "rec" },
+  none:        { label: "Walk in",              cls: "none" },
+  closed:      { label: "Closed",               cls: "closed" },
+};
+const FILTERS = [
+  { id: "all",   label: "All",           f: s => true },
+  { id: "book",  label: "🎟️ Book ahead", f: s => s.book === "required" },
+  { id: "walk",  label: "🚶 Walk in",     f: s => s.book === "none" || s.book === "recommended" },
+  { id: "plan",  label: "⭐ On our plan", f: s => !!s.plan },
+  { id: "paris", label: "📍 In Paris",    f: s => !s.trip },
+  { id: "trips", label: "🚆 Day trips",   f: s => !!s.trip },
+];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const walkMin = m => Math.max(1, Math.round(m / WALK_M_PER_MIN));
+const km = m => m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`;
+const gdir = (s, home, mode) => `https://www.google.com/maps/dir/?api=1&origin=${home.lat},${home.lon}&destination=${s.lat},${s.lon}&travelmode=${mode}`;
+
+let D, map, markers = {}, route, current = "all", active = null;
+
+fetch("data/museum-pass.json")
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(init)
+  .catch(() => { document.getElementById("sites").innerHTML = '<li class="empty">Couldn\'t load the list. Try refreshing the page.</li>'; });
+
+function access(s) {
+  if (s.trip) return `🚆 Day trip · ${esc(s.trip)}`;
+  if (s.walkM) return `🚶 ${walkMin(s.walkM)} min walk from the Airbnb · ${km(s.walkM)}${s.walkM > 2500 ? " (or take the metro)" : ""}`;
+  return "";
+}
+
+function init(data) {
+  D = data;
+  const covered = D.sites.filter(s => s.book !== "closed");
+  document.getElementById("count").textContent = covered.length;
+  ["2", "4", "6"].forEach(k => document.getElementById("p" + k).textContent = "€" + D.prices[k]);
+
+  map = L.map("pmap", { maxZoom: 19, scrollWheelZoom: true });
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    { maxNativeZoom: 19, maxZoom: 19, attribution: "Imagery © Esri, Maxar" }).addTo(map);
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+    { maxZoom: 19 }).addTo(map);
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
+    { maxZoom: 16, opacity: 0.45 }).addTo(map);
+
+  L.marker([D.home.lat, D.home.lon], {
+    icon: L.divIcon({ className: "", html: '<div class="pm-home">🏠</div>', iconSize: [36, 36], iconAnchor: [18, 18] }),
+    zIndexOffset: 2000, title: "Our Airbnb",
+  }).addTo(map).bindTooltip("Our Airbnb", { direction: "bottom", offset: [0, 14], permanent: true, className: "pm-home-tip" });
+  route = L.layerGroup().addTo(map);
+
+  D.sites.forEach(s => {
+    const label = s.rank || "×";
+    markers[s.id] = L.marker([s.lat, s.lon], {
+      icon: L.divIcon({ className: "", html: `<div class="pm-pin ${BOOK[s.book].cls}${s.plan ? " plan" : ""}">${label}</div>`, iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -14] }),
+      title: s.name, riseOnHover: true, zIndexOffset: 1000 - (s.rank || 999),
+    }).bindPopup(() => popup(s), { maxWidth: 270, autoPanPaddingTopLeft: [60, 16], autoPanPaddingBottomRight: [16, 16] }).on("click", () => focusSite(s.id, false));
+  });
+
+  document.getElementById("filters").innerHTML = FILTERS.map(f =>
+    `<button type="button" class="chip" data-f="${f.id}" aria-pressed="${f.id === current}">${f.label} <span>${D.sites.filter(s => s.book !== "closed" && f.f(s)).length}</span></button>`).join("");
+  document.getElementById("filters").addEventListener("click", e => {
+    const b = e.target.closest("[data-f]");
+    if (!b) return;
+    current = b.dataset.f;
+    document.querySelectorAll("#filters .chip").forEach(c => c.setAttribute("aria-pressed", c.dataset.f === current));
+    render(true);
+  });
+  document.getElementById("sites").addEventListener("click", e => {
+    if (e.target.closest("a")) return;
+    const li = e.target.closest("[data-id]");
+    if (li) focusSite(li.dataset.id, true);
+  });
+  render(true);
+}
+
+function visible() {
+  const f = FILTERS.find(x => x.id === current).f;
+  return D.sites.filter(s => current === "all" ? true : s.book !== "closed" && f(s));
+}
+
+function render(fit) {
+  const list = visible();
+  Object.values(markers).forEach(m => map.removeLayer(m));
+  list.forEach(s => markers[s.id].addTo(map));
+  route.clearLayers(); active = null;
+  document.getElementById("sites").innerHTML = list.map(card).join("") || '<li class="empty">Nothing matches this filter.</li>';
+  if (fit) {
+    // Start on central Paris; day trips widen the view only when they're what's shown.
+    const pts = list.filter(s => current === "trips" || !s.trip).map(s => [s.lat, s.lon]);
+    map.fitBounds(pts.length ? pts.concat([[D.home.lat, D.home.lon]]) : [[D.home.lat, D.home.lon]], { padding: [24, 24], maxZoom: 15 });
+  }
+}
+
+function card(s) {
+  const b = BOOK[s.book];
+  return `
+  <li class="site ${s.book === "closed" ? "is-closed" : ""}" data-id="${s.id}">
+    <div class="site-rank ${b.cls}">${s.rank || "–"}</div>
+    <div class="site-body">
+      <div class="site-top">
+        <h3>${esc(s.name)}</h3>
+        <span class="badge ${b.cls === "req" ? "bad" : b.cls === "rec" ? "amber" : b.cls === "none" ? "good" : ""}">${b.label}</span>
+      </div>
+      <div class="site-meta">${esc(s.tier)} · ${/^\d/.test(s.area) ? esc(s.area) + " arr." : esc(s.area)}${s.closed ? ` · ${s.closed === "Open daily" ? "Open daily" : "Closed " + esc(s.closed)}` : ""}${s.plan ? ` · <span class="site-plan">⭐ On our plan ${esc(s.plan)}</span>` : ""}</div>
+      <p>${esc(s.blurb)}</p>
+      <p class="site-book ${b.cls}">${s.book === "required" ? "🎟️ " : s.book === "recommended" ? "📅 " : s.book === "closed" ? "🚧 " : "✓ "}${esc(s.bookNote)}</p>
+      ${access(s) ? `<p class="site-access">${access(s)}</p>` : ""}
+      ${s.book !== "closed" ? `<p class="site-links"><a href="${gdir(s, D.home, s.trip ? "transit" : "walking")}" target="_blank" rel="noopener noreferrer">Directions ↗</a> · <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.name + ", " + (s.trip ? s.area : "Paris"))}" target="_blank" rel="noopener noreferrer">Hours &amp; reviews ↗</a></p>` : ""}
+    </div>
+  </li>`;
+}
+
+function popup(s) {
+  const b = BOOK[s.book];
+  return `<div class="ppop">
+    <b>#${s.rank || "–"} ${esc(s.name)}</b>
+    <div class="muted">${esc(s.tier)}${s.closed ? ` · ${s.closed === "Open daily" ? "Open daily" : "Closed " + esc(s.closed)}` : ""}</div>
+    <div><span class="badge ${b.cls === "req" ? "bad" : b.cls === "rec" ? "amber" : b.cls === "none" ? "good" : ""}">${b.label}</span></div>
+    ${access(s) ? `<div>${access(s)}</div>` : ""}
+    ${s.plan ? `<div>⭐ On our plan ${esc(s.plan)}</div>` : ""}
+  </div>`;
+}
+
+function focusSite(id, fromList) {
+  const s = D.sites.find(x => x.id === id);
+  active = id;
+  document.querySelectorAll(".site").forEach(li => li.classList.toggle("on", li.dataset.id === id));
+  route.clearLayers();
+  if (s.path) {
+    L.polyline(s.path, { color: "#fff", weight: 8, opacity: 0.85, interactive: false }).addTo(route);
+    L.polyline(s.path, { color: "#2f6fed", weight: 5, interactive: false }).addTo(route);
+  }
+  if (fromList) {
+    const pts = s.path ? s.path : [[s.lat, s.lon], [D.home.lat, D.home.lon]];
+    map.fitBounds(pts, { padding: [40, 40], maxZoom: 16 });
+    map.once("moveend", () => markers[id].openPopup());
+  } else {
+    const li = document.querySelector(`.site[data-id="${id}"]`);
+    if (li && window.innerWidth >= 900) li.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+}
+</script>
+<script src="theme.js"></script>
+</body>
+</html>
