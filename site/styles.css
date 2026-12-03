@@ -195,6 +195,10 @@ button { font: inherit; color: inherit; }
 .site-more { padding: 0 12px 12px 50px; font-size: 14px; }
 .site-more p { margin: 0 0 6px; }
 .book-note { font-weight: 600; }
+a.tag { text-decoration: none; }
+.book-btn { display: block; margin: 4px 0 10px; padding: 10px 12px; border-radius: 10px; text-align: center; font-weight: 700; font-size: 14px; text-decoration: none; color: #fff; background: var(--req); }
+.book-btn.rec { background: var(--rec); }
+.ppop .book-btn { margin: 10px 0 0; color: #fff; }
 .book-note.req { color: var(--bad); } .book-note.rec { color: var(--amber); } .book-note.none { color: var(--good); }
 .dim { color: var(--muted); font-size: 13px; }
 .links { display: flex; gap: 14px; font-size: 13px; }

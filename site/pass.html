@@ -88,6 +88,9 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const walkMin = m => Math.max(1, Math.round(m / WALK_M_PER_MIN));
 const km = m => m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`;
 const gdir = (s, home, mode) => `https://www.google.com/maps/dir/?api=1&origin=${home.lat},${home.lon}&destination=${s.lat},${s.lon}&travelmode=${mode}`;
+const host = u => new URL(u).hostname.replace(/^www\./, "");
+const bookLink = (s, cls, label) => s.bookUrl
+  ? `<a class="${cls}" href="${esc(s.bookUrl)}" target="_blank" rel="noopener noreferrer">${label}</a>` : "";
 const areaLabel = s => /^\d/.test(s.area) ? s.area + " arr." : s.area;
 
 let D, map, markers = {}, route, current = "all", openId = null;
@@ -198,11 +201,12 @@ function row(s) {
     <button type="button" class="site-row" aria-expanded="false">
       <span class="rank ${b.cls}">${s.rank || "–"}</span>
       <span class="site-main"><span class="site-name">${esc(s.name)}</span><span class="site-meta">${esc(meta)}</span></span>
-      ${b.tag ? `<span class="tag ${b.cls}">${b.tag}</span>` : ""}
+      ${s.bookUrl ? bookLink(s, `tag ${b.cls}`, `${b.tag} ↗`) : b.tag ? `<span class="tag ${b.cls}">${b.tag}</span>` : ""}
     </button>
     <div class="site-more" hidden>
       <p>${esc(s.blurb)}</p>
       <p class="book-note ${b.cls}">${esc(s.bookNote)}</p>
+      ${bookLink(s, `book-btn ${b.cls}`, `${s.book === "required" ? "Book a timeslot" : "Book a slot"} on ${esc(host(s.bookUrl || "https://x"))} ↗`)}
       ${access(s) ? `<p class="dim">${access(s)}</p>` : ""}
       ${s.book !== "closed" ? `<p class="links"><a href="${gdir(s, D.home, s.trip || s.walkM > 2500 ? "transit" : "walking")}" target="_blank" rel="noopener noreferrer">Directions ↗</a><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.name + ", " + (s.trip ? s.area : "Paris"))}" target="_blank" rel="noopener noreferrer">Hours &amp; reviews ↗</a></p>` : ""}
     </div>
@@ -214,7 +218,8 @@ function popup(s) {
   return `<div class="ppop">
     <b>${s.rank ? s.rank + ". " : ""}${esc(s.name)}</b>
     <div class="muted">${esc(areaLabel(s))}${shortAccess(s) ? " · " + shortAccess(s) : ""}</div>
-    ${b.tag ? `<div><span class="tag ${b.cls}">${s.book === "required" ? "Book a timeslot" : s.book === "recommended" ? "Booking advised" : "Closed"}</span></div>` : ""}
+    ${b.tag && !s.bookUrl ? `<div><span class="tag ${b.cls}">${s.book === "required" ? "Book a timeslot" : s.book === "recommended" ? "Booking advised" : "Closed"}</span></div>` : ""}
+    ${bookLink(s, `book-btn ${b.cls}`, `${s.book === "required" ? "Book a timeslot" : "Book a slot"} ↗`)}
     <button type="button" class="pop-more" data-more="${s.id}">Details</button>
   </div>`;
 }
