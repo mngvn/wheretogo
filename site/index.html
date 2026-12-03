@@ -2,389 +2,666 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Amsterdam &amp; Paris</title>
-<meta name="description" content="Nov 27 – Dec 7, 2026 · day-by-day itinerary, daily costs and ways to save">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Paris Map</title>
+<meta name="description" content="Walking and metro routes from our Paris Airbnb at 130 Rue de Turenne, plus cafés and shops nearby">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✈</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <link rel="stylesheet" href="styles.css">
 </head>
-<body>
-<button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">◐</button>
+<body class="map-page">
+<header class="topbar">
+  <a class="brand" href="./">Paris<span class="brand-sub"> · Dec 2–7</span></a>
+  <nav class="seg" aria-label="Pages">
+    <a href="./" aria-current="page">Map</a>
+    <a href="pass.html">Museum Pass</a>
+  </nav>
+  <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
+</header>
 
-<nav class="pagetabs" aria-label="Pages">
-  <div class="wrap">
-    <a href="./" aria-current="page">Itinerary</a>
-    <a href="map.html"><span class="tab-long">Paris </span>Map</a>
-    <a href="pass.html"><span class="tab-long">Museum </span>Pass</a>
-    <a href="gear.html">Gear<span class="tab-long"> &amp; Insurance</span></a>
-  </div>
-</nav>
+<div class="app" id="app">
+  <div id="map" aria-label="Map of Paris around our Airbnb"></div>
 
-<div class="wrap">
-  <header class="hero">
-    <div class="eyebrow">Nov 27 – Dec 7, 2026 · 3 in Amsterdam, 4 in Paris</div>
-    <h1>Amsterdam &amp; Paris</h1>
-    <div class="route" aria-label="Route">
-      <div class="stop"><b>MSP</b><span>Fri 27 Nov</span></div>
-      <div class="leg">overnight flight</div>
-      <div class="stop ams"><b>AMS</b><span>4 nights · 3 of us</span></div>
-      <div class="leg">Eurostar 3h25</div>
-      <div class="stop par"><b>PAR</b><span>5 nights · 4 of us</span></div>
-      <div class="leg">CDG flight</div>
-      <div class="stop"><b>MSP</b><span>Mon 7 Dec</span></div>
+  <div class="routebar" id="routebar" hidden></div>
+
+  <aside class="mpanel" id="sheet" data-state="peek">
+    <div class="sheet-head" id="sheetHead">
+      <div class="grabber" aria-hidden="true"></div>
+      <button type="button" class="home-row" id="homeRow">
+        <span class="home-dot" aria-hidden="true">🏠</span>
+        <span class="home-text"><span class="home-title">130 Rue de Turenne</span><span class="home-sub">Our Airbnb · see what's nearby</span></span>
+        <span class="home-go" aria-hidden="true">›</span>
+      </button>
+      <div class="place-head" id="placeHead" hidden></div>
+      <div class="mtabs" role="tablist" aria-label="Map views">
+        <button type="button" role="tab" id="tab-sights" aria-selected="true" data-view="sights">Sights &amp; routes</button>
+        <button type="button" role="tab" id="tab-nearby" aria-selected="false" data-view="nearby">Nearby</button>
+      </div>
     </div>
-  </header>
 
-  <div class="banner">
-    <strong>Flights and stays are booked.</strong> This budget only covers day-to-day spending: food, transit and tickets. The Paris Airbnb is at <a href="map.html">130 Rue de Turenne (3rd arr.)</a>. See the Paris Map tab for walking and metro routes.
-  </div>
+    <div class="sheet-body" id="sheetBody">
+      <div id="view-sights" role="tabpanel" aria-labelledby="tab-sights">
+        <p class="muted intro">Haut-Marais, 3rd arrondissement. The nearest metro is Filles du Calvaire (line 8), 4 minutes away. Tap a sight for walking time and route.</p>
+        <div id="sightList"></div>
+      </div>
 
-  <section id="budget">
-    <h2>Day-to-day budget</h2>
-    <p class="lede">Food, transit and tickets from the itinerary below. €1 = $<span id="fx"></span>.</p>
-    <div class="totals">
-      <div class="tile primary"><div class="label">Each of the 3 (whole trip)</div><div class="value num" id="tFull"></div><div class="sub" id="tFullEur"></div></div>
-      <div class="tile"><div class="label">Our 4th (Paris only)</div><div class="value num" id="tParis"></div><div class="sub" id="tParisEur"></div></div>
-      <div class="tile"><div class="label">Everyone, all costs</div><div class="value num" id="tAll"></div><div class="sub" id="tAllEur"></div></div>
+      <div id="view-nearby" role="tabpanel" aria-labelledby="tab-nearby" hidden>
+        <input type="search" id="placeSearch" class="msearch" placeholder="Search cafés, bakeries, shops…" aria-label="Search nearby places">
+        <div class="chips" id="chips"></div>
+        <p class="count" id="placeCount"></p>
+        <ul class="plist" id="placeList"></ul>
+      </div>
+
+      <div id="view-place" role="region" aria-label="Place details" hidden></div>
+
+      <p class="mfoot" id="attrib"></p>
     </div>
-    <div class="table-card">
-      <table>
-        <thead><tr><th>Part of the trip</th><th class="r">Group</th><th class="r">Each</th></tr></thead>
-        <tbody id="budgetRows"></tbody>
-      </table>
-    </div>
-  </section>
-
-  <section id="save">
-    <h2>Ways to save</h2>
-    <p class="lede">The passes worth buying, the ones to skip, and the free days that line up with our dates.</p>
-    <div class="save-grid" id="saveList"></div>
-  </section>
-
-  <section id="days">
-    <h2>Day by day</h2>
-    <p class="lede">Costs on each day are for everyone there that day. Sunset is around 4:30pm in Amsterdam and 4:55pm in Paris, so outdoor things go mid-day and museums and lights go later.</p>
-    <div class="filters" role="group" aria-label="Filter days">
-      <button type="button" data-f="all" aria-pressed="true">All days</button>
-      <button type="button" data-f="ams" aria-pressed="false">Amsterdam</button>
-      <button type="button" data-f="par" aria-pressed="false">Paris</button>
-    </div>
-    <div class="days" id="dayList"></div>
-  </section>
-
-  <section id="book">
-    <h2>Book these now</h2>
-    <p class="lede">The trip is a little over two weeks out. Popular timeslots go first. Book everyone in one order so you get slots together. Ticks are saved in your own browser only, so they won't show up for anyone else.</p>
-    <ul class="checklist" id="checklist"></ul>
-  </section>
-
-  <section id="know">
-    <h2>Good to know</h2>
-    <ul class="plain">
-      <li>ETIAS isn't required for this trip. It has no launch date yet, and there's a transition period once it starts.</li>
-      <li>Amsterdam: each person taps their own Visa or Mastercard (not Amex) in and out on trams and trains. One card can't pay for the group.</li>
-      <li>Paris: every person needs their own ticket, on a Navigo Easy card or on their phone. The nearest metro is Filles du Calvaire (line 8), about 4 minutes' walk from the Airbnb.</li>
-      <li>Sunset is around 4:30pm. Do outdoor stuff mid-day, museums and lights later.</li>
-      <li>Museums close one day a week. The Louvre and the Orangerie close Tuesdays. Orsay and the Musée Picasso close Mondays.</li>
-      <li>Splitting costs: one person books each group purchase and the others pay them back. A shared expense app (Splitwise or similar) keeps it simple.</li>
-    </ul>
-  </section>
-
-  <section id="assumptions">
-    <h2>Assumptions</h2>
-    <ul class="plain">
-      <li>Flights, the Amsterdam hotel and the Paris Airbnb are already paid for and aren't counted.</li>
-      <li>3 people in Amsterdam (Nov 28 – Dec 2) and on the Eurostar. 4 people in Paris (Dec 2 – 7). The 4th person's own travel to Paris isn't included.</li>
-      <li>The euro rate is €1 = $1.16.</li>
-      <li>Food is about €55 per person per day: bakery breakfast ~€7, casual lunch ~€18, sit-down dinner ~€25, coffee and snacks ~€5. Monday the 7th is breakfast only.</li>
-      <li>The Eurostar is estimated at €95 each for 3 seats bought now. Remove it if you've already booked.</li>
-      <li>Ticket prices are 2026 adult, non-EU prices from the sources below. Some differ between sources, so confirm when you book.</li>
-      <li>Card foreign-transaction fees can add 1–3% unless you use a no-FX-fee card.</li>
-    </ul>
-  </section>
-
-  <section id="sources">
-    <h2>Sources</h2>
-    <ul class="plain">
-      <li><a href="https://worldinparis.com/paris-metro-tickets">Paris metro tickets 2026 — World in Paris</a></li>
-      <li><a href="https://www.sortiraparis.com/en/news/in-paris/articles/337462-navigo-pass-and-metro-train-tickets-new-fares-expected-in-january-2026">Navigo and metro fares from January 2026 — Sortir à Paris</a></li>
-      <li><a href="https://www.bouger-voyager.com/taxi-aeroport-cdg-en-2026-le-vrai-prix-forfait-reservation-attente-et-comment-payer-moins/">CDG taxi flat fares 2026 — Bouger Voyager</a></li>
-      <li><a href="https://www.artvisitguide.com/louvre-museum-tickets-guide/">Louvre 2026 prices (€22 EEA / €32 non-EEA) — ArtVisitGuide</a></li>
-      <li><a href="https://museumpedia.org/museums-by-city/paris-museum-pass/">Paris Museum Pass 2026 — Museumpedia</a></li>
-      <li><a href="https://www.musee-orangerie.fr/en/whats-on/tours-and-workshops/1st-sunday-month-free-all-online-time-slot-booking-mandatory">Orangerie: free first Sunday, booking required — official site</a></li>
-      <li><a href="https://www.artvisitguide.com/musee-orsay-free-admission-2026/">Musée d'Orsay free first Sunday 2026 — ArtVisitGuide</a></li>
-      <li><a href="https://www.artvisitguide.com/musee-picasso-paris-tickets-guide/">Musée Picasso tickets and free days — ArtVisitGuide</a></li>
-      <li><a href="https://www.sortiraparis.com/en/what-to-visit-in-paris/exhibit-museum/guides/64415-free-museums-and-monuments-places-to-visit-this-sunday-december-6-in-paris-and-ile-de-france">Free museums Sunday Dec 6 — Sortir à Paris</a></li>
-      <li><a href="https://www.toureiffel.paris/en/rates-opening-times">Eiffel Tower rates — official site</a></li>
-      <li><a href="https://www.amsterdamtips.com/gvb-tickets-amsterdam">GVB tickets and multi-day passes — AmsterdamTips</a></li>
-      <li><a href="https://www.amsterdamtourism.org/getting-around-amsterdam/">Tapping in with a bank card in Amsterdam — AmsterdamTourism</a></li>
-      <li><a href="https://www.amsterdamtourism.org/things-to-do-in-amsterdam/anne-frank-house-visitor-guide/">Anne Frank House 2026 — AmsterdamTourism</a></li>
-      <li><a href="https://holland-explorer.com/van-gogh-museum/">Van Gogh Museum prices — Holland Explorer</a></li>
-      <li><a href="https://www.iamsterdam.com/uit/agenda/attracties-en-bezienswaardigheden/rondvaarten/amsterdam-light-festival-stromma">Amsterdam Light Festival 2026–27 — I amsterdam</a></li>
-      <li><a href="https://www.amsterdamtips.com/schiphol-airport-to-amsterdam">Schiphol to Amsterdam by train — AmsterdamTips</a></li>
-      <li><a href="https://navan.com/blog/when-does-etias-go-into-effect">ETIAS launch status — Navan</a></li>
-    </ul>
-  </section>
-
-  <footer>
-    Prices checked Nov 10, 2026. These are estimates, so confirm before booking.
-  </footer>
+  </aside>
 </div>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="app.js"></script>
 <script>
-/* ---------- Trip data: edit numbers here ---------- */
-const FX = 1.16;   // USD per EUR
-const FOOD = 55;   // per person per day
-const METRO = 2.55, TRAM = 1.70;
-
-// Each day sets `n` (people there). A cost's eur is PER PERSON for n people,
-// unless it sets its own n, or group:true (one price split by everyone that day).
-const DAYS = [
-  { date: "2026-11-27", city: "home", n: 3, title: "Minneapolis → Amsterdam", where: "MSP · overnight flight",
-    plan: [
-      ["Afternoon", "Check in at MSP and sit together if you can."],
-      ["Overnight", "Sleep as much as you can. We land Saturday morning."],
-    ],
-    costs: [] },
-
-  { date: "2026-11-28", city: "ams", n: 3, title: "Arrive & ease in", where: "Amsterdam · Jordaan",
-    plan: [
-      ["Morning", "Land at Schiphol and take the train to Centraal (~15 min). Each person taps in with their own card. Drop bags at the hotel."],
-      ["Midday", "Apple pie at Winkel 43 and the Saturday Noordermarkt farmers' market, then wander the Jordaan canals."],
-      ["Afternoon", "Check in. A nap is allowed, but keep it under an hour."],
-      ["Evening", "Early dinner and a drink at a brown café like ’t Smalle. Bed early."],
-    ],
-    costs: [{ label: "Schiphol → Centraal train", eur: 6.2 }, { label: "Trams (2 rides)", eur: TRAM * 2 }, { label: "Food", eur: FOOD }] },
-
-  { date: "2026-11-29", city: "ams", n: 3, title: "Museumplein & lights", where: "Amsterdam · Museum Quarter",
-    plan: [
-      ["Morning", "Van Gogh Museum on a timed slot. Book everyone's tickets together."],
-      ["Midday", "Walk through Vondelpark to lunch at Foodhallen."],
-      ["Afternoon", "Optional: the Rijksmuseum (~€25, not counted), or coffee in De Pijp."],
-      ["Evening", "Walk the Amsterdam Light Festival route once it's dark. It opened Nov 26 and the artworks are free to see."],
-    ],
-    costs: [{ label: "Van Gogh Museum", eur: 27 }, { label: "Trams (2 rides)", eur: TRAM * 2 }, { label: "Food", eur: FOOD }] },
-
-  { date: "2026-11-30", city: "ams", n: 3, title: "Canals & Anne Frank", where: "Amsterdam · Canal Ring",
-    plan: [
-      ["Morning", "Shops and coffee in the Nine Streets (De 9 Straatjes)."],
-      ["Midday", "Anne Frank House on a timed slot, with everyone on one booking. Tickets are online only."],
-      ["Afternoon", "Westerkerk, the Begijnhof courtyard and the Bloemenmarkt."],
-      ["Evening", "Light Festival canal cruise after dark (about 75 minutes), then dinner."],
-    ],
-    costs: [{ label: "Anne Frank House", eur: 16.5 }, { label: "Light Festival cruise", eur: 25 }, { label: "Trams (2 rides)", eur: TRAM * 2 }, { label: "Food", eur: FOOD }] },
-
-  { date: "2026-12-01", city: "ams", n: 3, title: "Haarlem day trip", where: "Haarlem · 15 min by train",
-    plan: [
-      ["Morning", "Train from Centraal to Haarlem. See the Grote Markt and St. Bavo church."],
-      ["Afternoon", "Optional: the Frans Hals Museum. Then a beer at Jopenkerk, a brewery inside a church."],
-      ["Evening", "Back to Amsterdam for an Indonesian rijsttafel dinner (made for sharing). Pack for tomorrow's train."],
-    ],
-    costs: [{ label: "Haarlem train, return", eur: 10 }, { label: "Trams (2 rides)", eur: TRAM * 2 }, { label: "Food", eur: FOOD }] },
-
-  { date: "2026-12-02", city: "par", n: 4, title: "Eurostar to Paris", where: "Amsterdam → Paris · the 4th joins us",
-    plan: [
-      ["Morning", "Tram to Amsterdam Centraal and be there 45 min early for the Eurostar. Book seats together (tables of four in Standard)."],
-      ["Afternoon", "Arrive at Gare du Nord. Take metro line 5 (direction Place d'Italie) 3 stops to République, then walk 6 minutes to the Airbnb. With bags, a taxi for 3 is about €15–20."],
-      ["Evening", "Meet up with the 4th. Dinner around Rue de Bretagne, a block away, and a night walk down to Hôtel de Ville and the Seine."],
-    ],
-    costs: [
-      { label: "Eurostar (if not booked yet)", eur: 95, n: 3 },
-      { label: "Tram to Centraal", eur: TRAM, n: 3 },
-      { label: "Navigo Easy card", eur: 2 },
-      { label: "Metro Gare du Nord → République", eur: METRO, n: 3 },
-      { label: "Food", eur: FOOD },
-    ] },
-
-  { date: "2026-12-03", city: "par", n: 4, title: "Montmartre & the grands magasins", where: "Paris · 18th & 9th",
-    plan: [
-      ["Morning", "Metro line 8 from Filles du Calvaire to Madeleine, then line 12 to Abbesses. Walk up to Sacré-Cœur, Place du Tertre and Rue de l'Abreuvoir."],
-      ["Midday", "Walk down through Pigalle to the Christmas tree under the Galeries Lafayette dome, plus the free rooftop view and the Opéra Garnier facade."],
-      ["Afternoon", "Shop the window displays on Boulevard Haussmann, then line 8 home from Opéra (direct, 6 stops)."],
-      ["Evening", "Dinner in the Marais. Try the Marché des Enfants Rouges stalls, 4 minutes from the Airbnb (closed Mondays)."],
-    ],
-    costs: [{ label: "Metro (2 rides)", eur: METRO * 2 }, { label: "Food", eur: FOOD }] },
-
-  { date: "2026-12-04", city: "par", n: 4, title: "Île de la Cité & the Louvre", where: "Paris · 1st & 4th",
-    plan: [
-      ["Morning", "Walk about 27 minutes to Sainte-Chapelle (timed slot), then Notre-Dame (free, but reserve a slot)."],
-      ["Midday", "Lunch in the Latin Quarter and a stop at Shakespeare and Company."],
-      ["Afternoon", "The Louvre on a timed slot. It's open late on Fridays."],
-      ["Evening", "Walk the Tuileries, then metro line 1 → line 8 home."],
-    ],
-    costs: [{ label: "Sainte-Chapelle (non-EU)", eur: 22 }, { label: "Louvre (non-EU)", eur: 32 }, { label: "Metro (1 ride)", eur: METRO }, { label: "Food", eur: FOOD }],
-    tip: "Pay for these two individually and skip the Museum Pass. Sunday's free entries cover the rest, as explained under Ways to save." },
-
-  { date: "2026-12-05", city: "par", n: 4, title: "Eiffel Tower day", where: "Paris · 16th & 7th",
-    plan: [
-      ["Morning", "Walk to République and take line 9 (direction Pont de Sèvres) straight to Trocadéro for the classic view."],
-      ["Midday", "Cross Pont d'Iéna to the Eiffel Tower summit on a booked slot. Mid-day gives the clearest view."],
-      ["Afternoon", "Lunch on Rue Cler, then a Seine cruise timed for sunset (~4:55pm)."],
-      ["Evening", "The tower sparkles for five minutes on the hour after dark. Line 8 home from École Militaire (direct)."],
-    ],
-    costs: [{ label: "Eiffel Tower summit (lift)", eur: 36.7 }, { label: "Seine cruise", eur: 19 }, { label: "Metro (2 rides)", eur: METRO * 2 }, { label: "Food", eur: FOOD }],
-    tip: "Taking the stairs to the 2nd floor and the lift to the top is €28 instead of €36.70. That's €35 less for the four of us." },
-
-  { date: "2026-12-06", city: "par", n: 4, title: "Free first Sunday", where: "Paris · Marais, Orsay & Arc",
-    plan: [
-      ["Morning", "Musée Picasso, an 8-minute walk from the Airbnb (likely free today, so confirm). Then Place des Vosges and the Musée Carnavalet (always free)."],
-      ["Midday", "Falafel on Rue des Rosiers. L'As du Fallafel is open Sundays."],
-      ["Afternoon", "Musée d'Orsay, free today with a booked slot. Line 8 to Concorde, then line 12 to Solférino. The Orangerie (Monet's water lilies) across the river is also free with a slot."],
-      ["Evening", "Line 12 → line 1 to the Arc de Triomphe for sunset from the rooftop (reported free on first Sundays Nov–Mar). Walk down the lit-up Champs-Élysées. Farewell dinner, then pack."],
-    ],
-    costs: [{ label: "Musée Picasso, Orsay, Orangerie, Arc", eur: 0 }, { label: "Metro (3 rides)", eur: METRO * 3 }, { label: "Food", eur: FOOD }],
-    tip: "First-Sunday slots for Orsay and the Orangerie can run out. Book them right away. If they're gone, see the Museum Pass backup plan under Ways to save." },
-
-  { date: "2026-12-07", city: "home", n: 4, title: "Paris → Minneapolis", where: "CDG · flight home",
-    plan: [
-      ["Morning", "Last bakery breakfast from one of the boulangeries around the corner."],
-      ["Then", "Taxi to Charles de Gaulle at the flat €56 fare for up to 4 people with bags, about €14 each, the same as the RER. Leave the Airbnb about 3½ hours before departure."],
-    ],
-    costs: [{ label: "Taxi to CDG (flat fare)", eur: 56, group: true }, { label: "Breakfast & coffee", eur: 10 }] },
-];
-
-const SAVE = [
-  { verdict: "Skip", tone: "bad", title: "Paris Museum Pass",
-    body: "Pay for the Louvre (€32) and Sainte-Chapelle (€22) individually, €54 each. Use Sunday Dec 6, the first Sunday of the month, for the free museums: Orsay, the Orangerie, the Musée Picasso and the Arc de Triomphe. The 2-day pass is about €85 in 2026, so this saves ~€31 each, or ~€124 for the four of us.",
-    fallback: "Backup plan: if the Sunday slots are gone, buy the 2-day pass for Fri–Sat. The Louvre €32 + Sainte-Chapelle €22 + Orsay €16 + Arc €16 + Picasso €16 add up to €102, so the pass still saves €17 each." },
-  { verdict: "Pay per ride", tone: "good", title: "Paris metro",
-    body: "A single metro ticket is €2.55 in 2026, and the 10-ticket discount ended in January. This plan has about 9 rides each (~€23). A Navigo Semaine is €32.40 + €5 card, and it runs Monday to Sunday, which doesn't fit Wed–Mon. A Navigo Jour (€12.30) only pays off at 5+ rides in a day.",
-    fallback: "Get each person a Navigo Easy card (€2) at any station, or load tickets in the Île-de-France Mobilités app and skip the card. One ticket covers transfers between metro lines." },
-  { verdict: "Taxi", tone: "good", title: "Getting to CDG",
-    body: "The Marais is on the Right Bank, where the flat taxi fare to CDG is €56 for up to 4 people. That's €14 each, the same as the RER B airport ticket, but door to door with luggage and no transfers.",
-    fallback: "Use the official taxi rank or the G7 app. Booking ahead can add a small fee." },
-  { verdict: "Save €35", tone: "good", title: "Eiffel Tower",
-    body: "The summit by lift is €36.70. Stairs to the 2nd floor plus the lift to the top is €28. Either way, book a timeslot ahead because the summit sells out." },
-  { verdict: "Tap your card", tone: "good", title: "Amsterdam trams",
-    body: "Tapping a bank card in and out costs about €1.70 for a typical tram ride. A 96-hour GVB pass is €27.50 and only pays off at 4+ rides a day. We mostly walk, at about 2 rides a day." },
-  { verdict: "Skip", tone: "bad", title: "I amsterdam City Card",
-    body: "It doesn't include the Van Gogh Museum or the Anne Frank House, the two big tickets in our plan. A Museumkaart only makes sense if you add 3–4 more museums." },
-  { verdict: "Free", tone: "info", title: "Free things on our route",
-    body: "Notre-Dame (reserve a slot), the Musée Carnavalet next to the Airbnb, the Galeries Lafayette rooftop, the Amsterdam Light Festival artworks on foot, and the Eiffel Tower sparkle every hour after dark." },
-  { verdict: "~€5/day", tone: "info", title: "Breakfast at the Airbnb",
-    body: "There are boulangeries on the block, an E.Leclerc supermarket 2 minutes away, and greengrocers and a cheese shop on Rue de Bretagne (see the Paris Map). Croissants and coffee at home instead of a café saves about €5 a person a day." },
-];
-
-const BOOK = [
-  { t: "Orsay free first-Sunday slot · Sun 6 Dec", d: "Booking is mandatory for the free day. Book 4 now. Slots can run out." },
-  { t: "Orangerie free first-Sunday slot · Sun 6 Dec", d: "Free for everyone with an online timeslot." },
-  { t: "Musée Picasso · Sun 6 Dec", d: "Check whether first-Sunday entry is free and whether you need a slot." },
-  { t: "Eurostar · Wed 2 Dec", d: "Three seats on one booking, if you haven't booked yet. Fares climb fast now." },
-  { t: "Anne Frank House · Mon 30 Nov", d: "Online only and timed slots sell out. Three tickets in one order." },
-  { t: "Van Gogh Museum · Sun 29 Nov", d: "Timed entry, three tickets." },
-  { t: "Light Festival canal cruise · Mon 30 Nov", d: "Pick an after-dark departure for three." },
-  { t: "Sainte-Chapelle timeslot · Fri 4 Dec", d: "Four tickets." },
-  { t: "Louvre timeslot · Fri 4 Dec", d: "Four tickets, non-EU price €32." },
-  { t: "Notre-Dame free reservation · Fri 4 Dec", d: "Optional but skips the line." },
-  { t: "Eiffel Tower summit · Sat 5 Dec", d: "Four tickets in one order. Stairs + lift is cheaper." },
-  { t: "Dinner reservations for 4 · Fri, Sat & Sun", d: "Book a table for the whole group, especially the Sunday farewell dinner." },
-];
-
-/* ---------- Rendering ---------- */
-const usd = n => "$" + Math.round(n).toLocaleString("en-US");
-const eur = n => {
-  const r = Math.round(n * 100) / 100;
-  return "€" + r.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(r) ? 0 : 2, maximumFractionDigits: 2 });
+const WALK_M_PER_MIN = 80;   // ~4.8 km/h
+const STOP_MIN = 1.8, TRANSFER_MIN = 4, WAIT_MIN = 3;
+const NEARBY_ZOOM = 17, PLACES_MIN_ZOOM = 16;
+const GROUPS = {
+  coffee:   { label: "Coffee",      icon: "☕", on: true },
+  bakery:   { label: "Bakeries",    icon: "🥐", on: true },
+  grocery:  { label: "Groceries",   icon: "🛒", on: true },
+  shops:    { label: "Shops",       icon: "🛍️", on: true },
+  pharmacy: { label: "Pharmacy",    icon: "💊", on: true },
+  money:    { label: "ATM",         icon: "🏧", on: true },
+  food:     { label: "Restaurants", icon: "🍽️", on: false },
+  bars:     { label: "Bars",        icon: "🍷", on: false },
 };
-document.getElementById("fx").textContent = FX.toFixed(2);
 
-// Normalise each cost into people count, group total and per-person share.
-const lines = DAYS.flatMap(d => d.costs.map(c => {
-  const n = c.n || d.n;
-  const total = c.group ? c.eur : c.eur * n;
-  return { ...c, day: d, n, total, each: total / n };
-}));
-const sum = (arr, f) => arr.reduce((s, x) => s + f(x), 0);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const walkMin = m => Math.max(1, Math.round(m / WALK_M_PER_MIN));
+const km = m => m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`;
+const gmaps = (lat, lon, mode, home) =>
+  `https://www.google.com/maps/dir/?api=1&origin=${home.lat},${home.lon}&destination=${lat},${lon}&travelmode=${mode}`;
+const lineBadge = (line, color) => `<span class="mline" style="--c:${color}">${esc(line)}</span>`;
 
-// The three who do the whole trip pay every line; the 4th only pays lines that include four people.
-const fullEach = sum(lines, l => l.each);
-const parisEach = sum(lines.filter(l => l.n === 4), l => l.each);
-const allTotal = sum(lines, l => l.total);
-document.getElementById("tFull").textContent = usd(fullEach * FX);
-document.getElementById("tFullEur").textContent = eur(fullEach) + " each";
-document.getElementById("tParis").textContent = usd(parisEach * FX);
-document.getElementById("tParisEur").textContent = eur(parisEach) + " · Dec 2–7";
-document.getElementById("tAll").textContent = usd(allTotal * FX);
-document.getElementById("tAllEur").textContent = eur(allTotal) + " for the group";
+function metroMinutes(m) {
+  const rideMin = m.rides.reduce((s, r) => s + (r.stops.length - 1) * STOP_MIN, 0);
+  return Math.round(walkMin(m.walkTo.m) + WAIT_MIN + rideMin + (m.rides.length - 1) * TRANSFER_MIN + walkMin(m.walkFrom.m));
+}
 
-const parts = [
-  { label: "Amsterdam · Nov 28 – Dec 1", note: "3 people: food, trams, Van Gogh, Anne Frank, Light Festival cruise, Haarlem",
-    f: l => l.day.city === "ams" },
-  { label: "Eurostar to Paris · Dec 2", note: "3 people, if not booked yet", f: l => /Eurostar/.test(l.label) },
-  { label: "Paris · Dec 2 – 7", note: "4 people: food, metro, Louvre, Sainte-Chapelle, Eiffel Tower, cruise, CDG taxi",
-    f: l => (l.day.city === "par" || l.day.city === "home") && !/Eurostar/.test(l.label) },
-];
-document.getElementById("budgetRows").innerHTML = parts.map(p => {
-  const ls = lines.filter(p.f);
-  const t = sum(ls, l => l.total);
-  const n = Math.max(...ls.map(l => l.n));
-  return `<tr><td>${p.label}<span class="note">${p.note}</span></td>
-    <td class="r num">${usd(t * FX)}<span class="note">${eur(t)}</span></td>
-    <td class="r num">${usd(t / n * FX)}<span class="note">${eur(t / n)}</span></td></tr>`;
-}).join("") + `<tr class="total"><td>Total</td><td class="r num">${usd(allTotal * FX)}</td><td class="r num">—</td></tr>`;
+let D, map, routeLayer, sightLayer, placeLayers = {}, homeMarker;
+let selected = null, mode = null, view = "sights", placeSel = null;
 
-document.getElementById("saveList").innerHTML = SAVE.map(s => `
-  <article class="save-card">
-    <div class="save-head"><h3>${s.title}</h3><span class="badge ${s.tone}">${s.verdict}</span></div>
-    <p>${s.body}</p>
-    ${s.fallback ? `<p class="muted">${s.fallback}</p>` : ""}
-  </article>`).join("");
+// Fly so the target sits in the middle of the part of the map the sheet doesn't cover.
+function flyVisible(latlng, zoom) {
+  const cover = sheetCover();
+  const p = map.project(latlng, zoom).add([0, cover / 2]);
+  map.flyTo(map.unproject(p, zoom), zoom, { duration: 0.8 });
+}
+function fitVisible(points, maxZoom = 17) {
+  const bar = document.getElementById("routebar");
+  const top = bar.hidden || !isMobile() ? 20 : bar.offsetHeight + 24;
+  map.fitBounds(points, { paddingTopLeft: [30, top], paddingBottomRight: [30, sheetCover() + 24], maxZoom });
+}
 
-const cityName = { ams: "Amsterdam", par: "Paris", home: "Travel day" };
-document.getElementById("dayList").innerHTML = DAYS.map(d => {
-  const dt = new Date(d.date + "T12:00:00");
-  const dow = dt.toLocaleDateString("en-US", { weekday: "short" });
-  const mon = dt.toLocaleDateString("en-US", { month: "short" });
-  const ls = lines.filter(l => l.day === d);
-  const total = sum(ls, l => l.total);
-  const costRows = ls.map(l => {
-    const each = l.group ? ` <span class="muted">(${eur(l.each)} ea)</span>` : l.eur ? ` <span class="muted">(${eur(l.eur)} × ${l.n})</span>` : "";
-    return `<div class="row"><span>${l.label}${each}</span><span>${l.total ? eur(l.total) : "Free"}</span></div>`;
-  }).join("");
-  const costsBox = ls.length ? `
-    <div class="costs"><div class="hd">${d.n} of us</div>${costRows}
-      <div class="row sum"><span>Day total</span><span>${eur(total)} · ${usd(total * FX)}</span></div></div>`
-    : `<div class="costs"><div class="hd">${d.n} of us</div><div class="row"><span>No day costs</span><span>—</span></div></div>`;
-  return `
-  <article class="day ${d.city}" data-city="${d.city === "home" ? "" : d.city}">
-    <div class="day-head with-cost">
-      <div class="date"><div class="dow">${dow}</div><div class="dom">${dt.getDate()}</div><div class="mon">${mon}</div></div>
-      <div class="day-title"><h3>${d.title}</h3><div class="city">${d.where}</div></div>
-      <div class="day-cost">${total ? `<b class="num">${usd(total * FX)}</b>for ${d.n}` : ""}</div>
-    </div>
-    <div class="day-body with-cost">
-      <ul class="plan">${d.plan.map(([w, t]) => `<li><span class="when">${w}</span><span>${t}</span></li>`).join("")}</ul>
-      ${costsBox}
-      ${d.tip ? `<div class="tip">${d.tip}</div>` : ""}
-    </div>
-  </article>`;
-}).join("");
-
-document.querySelectorAll(".filters button").forEach(btn => btn.addEventListener("click", () => {
-  const f = btn.dataset.f;
-  document.querySelectorAll(".filters button").forEach(b => b.setAttribute("aria-pressed", b === btn));
-  document.querySelectorAll(".day").forEach(el => {
-    el.hidden = f !== "all" && el.dataset.city !== f;
+/* ---------- Map ---------- */
+fetch("data/paris-map.json")
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(init)
+  .catch(() => {
+    document.getElementById("sightList").innerHTML = '<p class="empty">Couldn\'t load the map data. Try refreshing the page.</p>';
   });
-}));
 
-// Checklist ticks are per-browser.
-const KEY = "ams-par-2026-book";
-let ticked = {};
-try { ticked = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { ticked = {}; }
-document.getElementById("checklist").innerHTML = BOOK.map((b, i) => `
-  <li><label><input type="checkbox" data-i="${i}" ${ticked[b.t] ? "checked" : ""}>
-  <span><span class="t">${b.t}</span><span class="d">${b.d}</span></span></label></li>`).join("");
-document.getElementById("checklist").addEventListener("change", e => {
-  const b = BOOK[e.target.dataset.i];
+function init(data) {
+  D = data;
+  const home = D.home;
+  document.getElementById("attrib").textContent = D.attribution + " Satellite imagery © Esri. Metro lines are drawn station to station, so they're approximate.";
+
+  map = L.map("map", { zoomControl: !isMobile(), maxZoom: 20, zoomSnap: 0.5 }).setView([home.lat, home.lon], 14);
+  // Road and place labels only at overview zooms; up close the photo speaks for itself.
+  const satellite = L.layerGroup([
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      { maxNativeZoom: 19, maxZoom: 20, attribution: "Imagery © Esri, Maxar" }),
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
+      { minZoom: 12, maxZoom: 16, opacity: 0.5 }),
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+      { maxZoom: 15 }),
+  ]).addTo(map);
+  const streets = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    { maxNativeZoom: 19, maxZoom: 20, attribution: "© OpenStreetMap contributors" });
+
+  const Buttons = L.Control.extend({
+    options: { position: "topright" },
+    onAdd() {
+      const box = L.DomUtil.create("div", "map-btns");
+      const layer = L.DomUtil.create("button", "map-btn", box);
+      layer.type = "button";
+      const label = () => {
+        const sat = map.hasLayer(satellite);
+        layer.textContent = sat ? "🗺️" : "🛰️";
+        layer.title = sat ? "Street map" : "Satellite";
+        layer.setAttribute("aria-label", layer.title);
+      };
+      label();
+      L.DomEvent.on(layer, "click", e => {
+        L.DomEvent.stop(e);
+        if (map.hasLayer(satellite)) { map.removeLayer(satellite); streets.addTo(map); }
+        else { map.removeLayer(streets); satellite.addTo(map); }
+        label();
+      });
+      const all = L.DomUtil.create("button", "map-btn", box);
+      all.type = "button"; all.textContent = "🔭"; all.title = "Show all sights"; all.setAttribute("aria-label", all.title);
+      L.DomEvent.on(all, "click", e => { L.DomEvent.stop(e); clearRoute(); showView("sights"); fitSights(); });
+      L.DomEvent.disableClickPropagation(box);
+      return box;
+    },
+  });
+  map.addControl(new Buttons());
+
+  L.circle([home.lat, home.lon], { radius: D.radius, color: "#ff6a2b", weight: 2.5, dashArray: "5 7", fillColor: "#ff6a2b", fillOpacity: 0.07, interactive: false }).addTo(map);
+  homeMarker = L.marker([home.lat, home.lon], {
+    icon: L.divIcon({ className: "home-icon", html: `
+      <div class="home-mk">
+        <span class="home-pulse"></span><span class="home-pulse two"></span>
+        <span class="home-pin">🏠</span>
+        <span class="home-label">Our Airbnb<small>tap for nearby</small></span>
+      </div>`, iconSize: [60, 60], iconAnchor: [30, 30] }),
+    zIndexOffset: 2000, title: "Our Airbnb · 130 Rue de Turenne", keyboard: true,
+  }).addTo(map).on("click", goNearby);
+
+  routeLayer = L.layerGroup().addTo(map);
+  sightLayer = L.layerGroup().addTo(map);
+  D.sights.forEach(s => {
+    s._marker = L.marker([s.lat, s.lon], {
+      icon: L.divIcon({ className: "", html: `<div class="pin pin-sight">${s.icon}</div>`, iconSize: [36, 44], iconAnchor: [18, 44], popupAnchor: [0, -40] }),
+      title: s.name, riseOnHover: true, zIndexOffset: 500,
+    }).addTo(sightLayer).bindPopup(() => sightPopup(s), { maxWidth: 280, autoPanPaddingTopLeft: [20, 70], autoPanPaddingBottomRight: [20, 180] })
+      .on("click", lowerSheet);
+  });
+
+  Object.keys(GROUPS).forEach(g => { placeLayers[g] = L.layerGroup(); if (GROUPS[g].on) placeLayers[g].addTo(map); });
+  D.places.forEach((p, i) => {
+    const mk = L.marker([p.lat, p.lon], {
+      icon: L.divIcon({ className: "", html: `<div class="dot dot-${p.g}">${GROUPS[p.g].icon}</div>`, iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -11] }),
+      title: p.name, riseOnHover: true,
+    }).on("click", () => openPlace(p));
+    mk.addTo(placeLayers[p.g]);
+    p._marker = mk; p._i = i;
+  });
+  const syncZoomClass = () => {
+    const z = map.getZoom();
+    app.classList.toggle("far", z < PLACES_MIN_ZOOM);
+    app.classList.toggle("close", z >= PLACES_MIN_ZOOM);
+  };
+  map.on("zoomend", syncZoomClass);
+
+  // Leaflet keeps popup clicks from bubbling, so wire popup route buttons when they open.
+  map.on("popupopen", e => {
+    e.popup.getElement().querySelectorAll("[data-route]").forEach(b =>
+      b.addEventListener("click", () => { map.closePopup(); select(b.dataset.id, b.dataset.route, true); }));
+  });
+  // Route bar buttons.
+  document.getElementById("routebar").addEventListener("click", e => {
+    const r = e.target.closest("[data-route]");
+    if (r) { select(r.dataset.id, r.dataset.route, true); return; }
+    const st = e.target.closest("[data-steps]");
+    if (st) { showView("sights"); setSheet("half"); scrollToCard(selected); return; }
+    if (e.target.closest("[data-clear]")) { clearRoute(); fitSights(); }
+  });
+
+  renderSights();
+  renderChips();
+  renderPlaces();
+
+  document.querySelectorAll(".mtabs button").forEach(b => b.addEventListener("click", () => {
+    if (b.dataset.view === "nearby") goNearby(); else { showView("sights"); if (sheet.dataset.state === "peek") setSheet("half"); }
+  }));
+  document.getElementById("homeRow").addEventListener("click", goNearby);
+  document.getElementById("placeSearch").addEventListener("input", renderPlaces);
+
+  setSheet("peek");
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("view") === "nearby") goNearby();
+  else if (h.get("place") && D.places[+h.get("place")]) openPlace(D.places[+h.get("place")], true);
+  else if (h.get("sight") && D.sights.some(s => s.id === h.get("sight"))) select(h.get("sight"), h.get("mode"), true);
+  else fitSights();
+  syncZoomClass();
+}
+
+function fitSights() {
+  fitVisible(D.sights.map(s => [s.lat, s.lon]).concat([[D.home.lat, D.home.lon]]), 15);
+}
+
+function setHash() {
+  const p = new URLSearchParams();
+  if (view === "nearby") p.set("view", "nearby");
+  else if (view === "place" && placeSel) p.set("place", placeSel._i);
+  else if (selected) { p.set("sight", selected); if (mode) p.set("mode", mode); }
+  history.replaceState(null, "", p.toString() ? "#" + p.toString() : location.pathname);
+}
+
+function showView(v) {
+  view = v;
+  if (v !== "place") unhighlightPlace();
+  const tab = v === "place" ? "nearby" : v;
+  document.querySelectorAll(".mtabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.view === tab));
+  document.getElementById("view-sights").hidden = v !== "sights";
+  document.getElementById("view-nearby").hidden = v !== "nearby";
+  document.getElementById("view-place").hidden = v !== "place";
+  document.getElementById("placeHead").hidden = v !== "place";
+  sheet.classList.toggle("placing", v === "place");
+  setSheet(sheet.dataset.state);
+  document.getElementById("sheetBody").scrollTop = 0;
+  setHash();
+}
+
+// Tapping the Airbnb: zoom in on the block and list what's around it.
+function goNearby() {
+  clearRoute();
+  showView("nearby");
+  setSheet(isMobile() ? "half" : sheet.dataset.state);
+  flyVisible([D.home.lat, D.home.lon], NEARBY_ZOOM);
+}
+
+/* ---------- Sights ---------- */
+function groupOf(s) {
+  if (s.walk.m <= 1100) return 0;
+  if (s.walk.m <= 2700) return 1;
+  return 2;
+}
+const GROUP_TITLES = ["Around the corner", "Walkable · 15–35 min", "Take the metro"];
+
+function renderSights() {
+  const box = document.getElementById("sightList");
+  const byGroup = [[], [], []];
+  D.sights.forEach(s => byGroup[groupOf(s)].push(s));
+  byGroup.forEach(g => g.sort((a, b) => a.walk.m - b.walk.m));
+  box.innerHTML = byGroup.map((list, gi) => `
+    <h2 class="sgroup">${GROUP_TITLES[gi]}</h2>
+    ${list.map(sightCard).join("")}`).join("");
+  box.addEventListener("click", e => {
+    const head = e.target.closest("[data-select]");
+    const modeBtn = e.target.closest("[data-mode]");
+    if (modeBtn) { select(modeBtn.closest(".scard").dataset.id, modeBtn.dataset.mode, true, true); return; }
+    if (head) {
+      const id = head.closest(".scard").dataset.id;
+      if (selected === id) { clearRoute(); fitSights(); }
+      else select(id, null, true);
+    }
+  });
+}
+
+function sightCard(s) {
+  const w = `🚶 ${walkMin(s.walk.m)} min · ${km(s.walk.m)}`;
+  const m = s.metro ? ` <span class="sep">·</span> 🚇 ${metroMinutes(s.metro)} min ${s.metro.rides.map(r => lineBadge(r.line, D.lines[r.line])).join("")}` : "";
+  return `
+  <article class="scard" data-id="${s.id}">
+    <button type="button" class="shead" data-select aria-expanded="false">
+      <span class="sicon" aria-hidden="true">${s.icon}</span>
+      <span class="stext"><span class="sname">${esc(s.name)}</span><span class="smeta">${w}${m}</span></span>
+    </button>
+    <div class="sbody" hidden></div>
+  </article>`;
+}
+
+function sightPopup(s) {
+  const metro = s.metro ? `<div class="spop-t">🚇 <b>${metroMinutes(s.metro)} min</b> by metro ${s.metro.rides.map(r => lineBadge(r.line, D.lines[r.line])).join("")}</div>` : "";
+  return `<div class="spop">
+    <div class="spop-h"><span>${s.icon}</span><b>${esc(s.name)}</b></div>
+    <div class="spop-t">🚶 <b>${walkMin(s.walk.m)} min</b> walk from the Airbnb · ${km(s.walk.m)}</div>
+    ${metro}
+    <div class="spop-b">
+      <button type="button" data-route="walk" data-id="${s.id}">🚶 Walking route</button>
+      ${s.metro ? `<button type="button" data-route="metro" data-id="${s.id}">🚇 Metro route</button>` : ""}
+    </div>
+  </div>`;
+}
+
+function defaultMode(s) { return s.metro && s.walk.m > 2700 ? "metro" : "walk"; }
+
+function select(id, m, moveMap, fromSheet) {
+  const s = D.sights.find(x => x.id === id);
+  selected = id;
+  mode = m && (m === "walk" || s.metro) ? m : defaultMode(s);
+  if (view !== "sights") showView("sights");
+  refreshCards();
+  renderRouteBar();
+  // On phones, drop the sheet so the route is visible; the route bar keeps the summary.
+  if (isMobile() && !fromSheet) setSheet("peek");
+  drawRoute(moveMap);
+  setHash();
+}
+
+function clearRoute() {
+  selected = null; mode = null;
+  routeLayer.clearLayers();
+  refreshCards();
+  renderRouteBar();
+  setHash();
+}
+
+function scrollToCard(id) {
+  const card = document.querySelector(`.scard[data-id="${id}"]`);
+  if (!card) return;
+  const body = document.getElementById("sheetBody");
+  if (isMobile()) body.scrollTo({ top: card.offsetTop - 8, behavior: "smooth" });
+  else card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+function refreshCards() {
+  document.querySelectorAll(".scard").forEach(card => {
+    const on = card.dataset.id === selected;
+    card.classList.toggle("on", on);
+    card.querySelector(".shead").setAttribute("aria-expanded", on);
+    const body = card.querySelector(".sbody");
+    body.hidden = !on;
+    body.innerHTML = on ? sightBody(D.sights.find(x => x.id === selected)) : "";
+  });
+}
+
+function renderRouteBar() {
+  const bar = document.getElementById("routebar");
+  const s = D && D.sights.find(x => x.id === selected);
+  app.classList.toggle("has-route", !!s);
+  if (!s) { bar.hidden = true; bar.innerHTML = ""; return; }
+  const metroMode = mode === "metro" && s.metro;
+  const summary = metroMode
+    ? `🚇 ${metroMinutes(s.metro)} min · ${s.metro.rides.map(r => lineBadge(r.line, D.lines[r.line])).join("")} from ${esc(s.metro.rides[0].stops[0].name)}`
+    : `🚶 ${walkMin(s.walk.m)} min walk · ${km(s.walk.m)}`;
+  bar.innerHTML = `
+    <div class="rb-main">
+      <span class="rb-icon" aria-hidden="true">${s.icon}</span>
+      <span class="rb-text"><b>${esc(s.name)}</b><span class="rb-sub">${summary}</span></span>
+      <button type="button" class="rb-x" data-clear aria-label="Close route">✕</button>
+    </div>
+    <div class="rb-actions">
+      ${s.metro ? `
+        <button type="button" data-route="walk" data-id="${s.id}" aria-pressed="${!metroMode}">🚶 ${walkMin(s.walk.m)} min</button>
+        <button type="button" data-route="metro" data-id="${s.id}" aria-pressed="${!!metroMode}">🚇 ${metroMinutes(s.metro)} min</button>` : ""}
+      <button type="button" data-steps>Steps</button>
+    </div>`;
+  bar.hidden = false;
+  app.style.setProperty("--rb-h", bar.offsetHeight + "px");
+}
+
+function sightBody(s) {
+  const home = D.home;
+  const toggle = s.metro ? `
+    <div class="modes" role="group" aria-label="Route type">
+      <button type="button" data-mode="walk" aria-pressed="${mode === "walk"}">🚶 Walk ${walkMin(s.walk.m)} min</button>
+      <button type="button" data-mode="metro" aria-pressed="${mode === "metro"}">🚇 Metro ${metroMinutes(s.metro)} min</button>
+    </div>` : "";
+  let steps;
+  if (mode === "metro" && s.metro) {
+    const mt = s.metro;
+    const first = mt.rides[0].stops[0].name, last = mt.rides[mt.rides.length - 1].stops.slice(-1)[0].name;
+    steps = `<ol class="steps">
+      <li><span class="sic">🚶</span><span>Walk ${walkMin(mt.walkTo.m)} min (${km(mt.walkTo.m)}) to <b>${esc(first)}</b></span></li>
+      ${mt.rides.map((r, i) => `
+      <li><span class="sic">${lineBadge(r.line, D.lines[r.line])}</span><span>${i ? "Change to" : "Take"} <b>line ${esc(r.line)}</b> toward ${esc(r.dir)}. Ride ${r.stops.length - 1} stop${r.stops.length === 2 ? "" : "s"} to <b>${esc(r.stops.slice(-1)[0].name)}</b>
+        <details class="stops"><summary>Show stops</summary>${r.stops.map(x => esc(x.name)).join(" → ")}</details></span></li>`).join("")}
+      <li><span class="sic">🚶</span><span>Walk ${walkMin(mt.walkFrom.m)} min (${km(mt.walkFrom.m)}) from ${esc(last)} to ${esc(s.name)}</span></li>
+    </ol>
+    <p class="snote">One metro ticket (€2.55) per person covers the whole trip, changes included.</p>`;
+  } else {
+    steps = `<ol class="steps">
+      <li><span class="sic">🚶</span><span>Walk ${walkMin(s.walk.m)} min (${km(s.walk.m)})${s.walk.via.length ? ` via ${s.walk.via.map(esc).join(", ")}` : ""}</span></li>
+    </ol>`;
+  }
+  return `
+    <p>${esc(s.blurb)}</p>
+    ${toggle}
+    ${steps}
+    <p class="slinks">Live directions:
+      <a href="${gmaps(s.lat, s.lon, "walking", home)}" target="_blank" rel="noopener noreferrer">walking ↗</a>
+      ${s.metro ? `· <a href="${gmaps(s.lat, s.lon, "transit", home)}" target="_blank" rel="noopener noreferrer">transit ↗</a>` : ""}
+    </p>`;
+}
+
+function casedLine(latlngs, color, opts = {}) {
+  return [
+    L.polyline(latlngs, { color: "#ffffff", weight: (opts.weight || 5) + 4, opacity: 0.85, lineCap: "round", lineJoin: "round", interactive: false }),
+    L.polyline(latlngs, { color, weight: opts.weight || 5, opacity: 1, dashArray: opts.dash, lineCap: "round", lineJoin: "round", interactive: false }),
+  ];
+}
+
+function drawRoute(moveMap = true) {
+  routeLayer.clearLayers();
+  const s = D.sights.find(x => x.id === selected);
+  if (!s) return;
+  const WALK = "#2f6fed";
+  let bounds = [];
+  if (mode === "metro" && s.metro) {
+    const mt = s.metro;
+    casedLine(mt.walkTo.path, WALK, { dash: "1 9", weight: 5 }).forEach(l => l.addTo(routeLayer));
+    casedLine(mt.walkFrom.path, WALK, { dash: "1 9", weight: 5 }).forEach(l => l.addTo(routeLayer));
+    mt.rides.forEach((r, ri) => {
+      const pts = r.stops.map(x => [x.lat, x.lon]);
+      const color = D.lines[r.line];
+      L.polyline(pts, { color: "#1b1b1b", weight: 10, opacity: 0.55, interactive: false }).addTo(routeLayer);
+      L.polyline(pts, { color, weight: 6, opacity: 1, interactive: false }).addTo(routeLayer);
+      r.stops.forEach((x, i) => {
+        const end = i === 0 || i === r.stops.length - 1;
+        L.circleMarker([x.lat, x.lon], { radius: end ? 7 : 4, color, weight: 3, fillColor: "#fff", fillOpacity: 1 })
+          .bindTooltip(esc(x.name), { direction: "top", offset: [0, -6], permanent: (ri === 0 && i === 0) || i === r.stops.length - 1, className: "stip" })
+          .addTo(routeLayer);
+      });
+      bounds = bounds.concat(pts);
+    });
+    bounds = bounds.concat(mt.walkTo.path, mt.walkFrom.path);
+  } else {
+    casedLine(s.walk.path, WALK, { weight: 6 }).forEach(l => l.addTo(routeLayer));
+    bounds = s.walk.path;
+    // Walking time label at the route's midpoint.
+    const mid = s.walk.path[Math.floor(s.walk.path.length / 2)];
+    L.marker(mid, { icon: L.divIcon({ className: "", html: `<span class="walk-tag">🚶 ${walkMin(s.walk.m)} min</span>`, iconSize: [80, 26], iconAnchor: [40, 13] }), interactive: false }).addTo(routeLayer);
+  }
+  L.marker([s.lat, s.lon], {
+    icon: L.divIcon({ className: "", html: `<div class="pin pin-sight pin-target">${s.icon}</div>`, iconSize: [44, 52], iconAnchor: [22, 52] }),
+    zIndexOffset: 900, interactive: false,
+  }).addTo(routeLayer);
+  if (moveMap) fitVisible(bounds, 17);
+}
+
+/* ---------- Nearby ---------- */
+const DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+// Our Paris days, Wed 2 – Mon 7 Dec, as weekday indexes (Mon = 0).
+const STAY = [{ d: 2, i: 2 }, { d: 3, i: 3 }, { d: 4, i: 4 }, { d: 5, i: 5 }, { d: 6, i: 6 }, { d: 7, i: 0 }];
+
+// Parses the common OpenStreetMap opening_hours forms ("Mo-Fr 08:00-19:00; Sa 09:00-13:00,14:00-18:00; Su off").
+// Returns 7 lists of [startMin, endMin], or null if the string uses anything fancier.
+function parseHours(str) {
+  if (!str) return null;
+  const s = str.trim();
+  const week = Array.from({ length: 7 }, () => []);
+  if (s === "24/7") return week.map(() => [[0, 1440]]);
+  const toMin = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+  // A comma after a time that's followed by a day starts a new rule ("Mo-Sa 08:30-16:00, Su closed").
+  const rules = s.replace(/(\d|off|closed)\s*,\s*(?=(?:Mo|Tu|We|Th|Fr|Sa|Su)\b)/g, "$1; ").split(";").map(r => r.trim()).filter(Boolean);
+  for (let rule of rules) {
+    if (/^(PH|SH)\b(?!\s*,\s*(Mo|Tu|We|Th|Fr|Sa|Su))/.test(rule)) continue;   // public/school holiday rules don't apply to our dates
+    rule = rule.replace(/\b(PH|SH)\b\s*,?\s*|,\s*\b(PH|SH)\b/g, "").trim();
+    if (!rule) continue;
+    const m = rule.match(/^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:\s*-\s*(?:Mo|Tu|We|Th|Fr|Sa|Su))?\s*,?\s*)+)?\s*(.*)$/);
+    if (!m) return null;
+    let days = [0, 1, 2, 3, 4, 5, 6];
+    if (m[1]) {
+      days = [];
+      for (const part of m[1].split(",").map(x => x.trim()).filter(Boolean)) {
+        const [a, b] = part.split("-").map(x => DAYS.indexOf(x.trim()));
+        if (a < 0 || (b !== undefined && b < 0)) return null;
+        if (b === undefined) days.push(a);
+        else for (let d = a; ; d = (d + 1) % 7) { days.push(d); if (d === b) break; }
+      }
+    }
+    const times = m[2].trim();
+    let ranges = [];
+    if (!/^(off|closed)$/i.test(times)) {
+      for (const t of times.split(",").map(x => x.trim())) {
+        const r = t.match(/^(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/);
+        if (!r) return null;
+        ranges.push([toMin(r[1]), toMin(r[2])]);
+      }
+    }
+    days.forEach(d => week[d] = ranges);
+  }
+  return week;
+}
+const fmtMin = m => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+const fmtDay = rs => rs.length ? rs.map(([a, b]) => a === 0 && b === 1440 ? "24 hours" : `${fmtMin(a)}–${fmtMin(b)}`).join(", ") : "Closed";
+
+function parisNow() {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(new Date()).reduce((o, x) => (o[x.type] = x.value, o), {});
+  return { day: DAY_NAMES.indexOf(parts.weekday), min: +parts.hour * 60 + +parts.minute };
+}
+// "open" | "closed", with when it next changes. Handles ranges that run past midnight.
+function openStatus(week) {
+  const { day, min } = parisNow();
+  const yest = (day + 6) % 7;
+  for (const [a, b] of week[yest]) if (b < a && min < b) return { open: true, until: b };
+  for (const [a, b] of week[day]) {
+    const end = b < a ? b + 1440 : b;
+    if (min >= a && min < end) return { open: true, until: end % 1440 };
+  }
+  for (let k = 0; k < 7; k++) {
+    const d = (day + k) % 7;
+    const next = week[d].map(r => r[0]).filter(a => k > 0 || a > min).sort((x, y) => x - y)[0];
+    if (next !== undefined) return { open: false, next, day: k === 0 ? "today" : k === 1 ? "tomorrow" : DAY_NAMES[d] };
+  }
+  return { open: false };
+}
+
+const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+function direction(p) {
+  const h = D.home, y = p.lat - h.lat, x = (p.lon - h.lon) * Math.cos(h.lat * Math.PI / 180);
+  const deg = (Math.atan2(x, y) * 180 / Math.PI + 360) % 360;
+  return COMPASS[Math.round(deg / 45) % 8];
+}
+
+function statusBadge(p) {
+  const week = parseHours(p.hours);
+  if (!week) return "";
+  const st = openStatus(week);
+  return st.open ? '<span class="open-dot on">Open now</span>' : '<span class="open-dot">Closed now</span>';
+}
+
+function placeDetail(p) {
+  const home = D.home;
+  const q = encodeURIComponent(`${p.name}, ${p.addr ? p.addr + ", " : ""}${p.pc || ""} Paris`);
+  const mins = walkMin(p.m * 1.25);
+  const week = parseHours(p.hours);
+  let hours;
+  if (week) {
+    const st = openStatus(week);
+    const now = st.open
+      ? `<span class="pd-status on">Open now</span> until ${fmtMin(st.until)}`
+      : `<span class="pd-status">Closed now</span>${st.next !== undefined ? ` · opens ${st.day} at ${fmtMin(st.next)}` : ""}`;
+    const today = parisNow().day;
+    const closedStay = STAY.filter(x => !week[x.i].length).map(x => `${DAY_NAMES[x.i]} ${x.d}`);
+    hours = `
+      <div class="pd-row"><span class="pd-ic">🕒</span><div>${now} <span class="muted">(Paris time)</span>
+        <table class="pd-hours">${DAY_NAMES.map((n, i) => `<tr class="${i === today ? "today" : ""}"><th>${n}</th><td>${fmtDay(week[i])}</td></tr>`).join("")}</table>
+        ${closedStay.length ? `<div class="pd-warn">⚠️ Closed on our Paris day${closedStay.length > 1 ? "s" : ""}: ${closedStay.join(", ")} Dec</div>`
+          : `<div class="pd-ok">✓ Open every day we're in Paris (Dec 2–7)</div>`}</div></div>`;
+  } else if (p.hours) {
+    hours = `<div class="pd-row"><span class="pd-ic">🕒</span><div>${esc(p.hours)}</div></div>`;
+  } else {
+    hours = `<div class="pd-row"><span class="pd-ic">🕒</span><div class="muted">Hours aren't listed. Check “Reviews &amp; photos” before going.</div></div>`;
+  }
+  const kind = [p.label, p.cuisine && p.cuisine.toLowerCase() !== p.label.toLowerCase() ? p.cuisine : null].filter(Boolean).join(" · ");
+  const actions = [
+    `<a class="pd-act primary" href="${gmaps(p.lat, p.lon, "walking", home)}" target="_blank" rel="noopener noreferrer">🚶<span>Walk ${mins} min</span></a>`,
+    p.phone ? `<a class="pd-act" href="tel:${esc(p.phone.replace(/\s/g, ""))}">📞<span>Call</span></a>` : "",
+    p.web ? `<a class="pd-act" href="${esc(p.web)}" target="_blank" rel="noopener noreferrer">🌐<span>Website</span></a>` : "",
+    p.menu ? `<a class="pd-act" href="${esc(p.menu)}" target="_blank" rel="noopener noreferrer">📋<span>Menu</span></a>` : "",
+    p.insta ? `<a class="pd-act" href="${esc(p.insta)}" target="_blank" rel="noopener noreferrer">📷<span>Instagram</span></a>` : "",
+    `<a class="pd-act" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener noreferrer">⭐<span>Reviews &amp; photos</span></a>`,
+    `<a class="pd-act" href="https://maps.apple.com/?q=${encodeURIComponent(p.name)}&ll=${p.lat},${p.lon}" target="_blank" rel="noopener noreferrer">🍎<span>Apple Maps</span></a>`,
+  ].join("");
+  const head = `
+    <button type="button" class="pd-back" data-back aria-label="Back to nearby">←</button>
+    <span class="dot dot-${p.g} pd-dot" aria-hidden="true">${GROUPS[p.g].icon}</span>
+    <div class="pd-title"><h2>${esc(p.name)}</h2><div class="muted">${statusBadge(p)}${esc(kind)}${p.chain ? ` · part of ${esc(p.chain)}` : ""}</div></div>`;
+  return { head, body: `
+    ${p.desc ? `<p class="pd-desc">${esc(p.desc)}</p>` : ""}
+    <div class="pd-acts">${actions}</div>
+    <div class="pd-row"><span class="pd-ic">📍</span><div>${p.addr ? `<b>${esc(p.addr)}</b>${p.pc ? `, ${esc(p.pc)} Paris` : ""}<br>` : ""}
+      ${mins} min walk (${km(p.m)}) ${direction(p)} of the Airbnb${p.level ? ` · floor ${esc(p.level)}` : ""}</div></div>
+    ${hours}
+    ${p.phone ? `<div class="pd-row"><span class="pd-ic">📞</span><div><a href="tel:${esc(p.phone.replace(/\s/g, ""))}">${esc(p.phone)}</a></div></div>` : ""}
+    ${p.f && p.f.length ? `<div class="pd-row"><span class="pd-ic">✨</span><div class="pd-feats">${p.f.map(x => `<span>${esc(x)}</span>`).join("")}</div></div>` : ""}
+    <p class="pd-src">From OpenStreetMap${p.check ? `, last checked ${esc(p.check)}` : ""}. December hours can change around the holidays, so confirm before a special trip.</p>` };
+}
+
+let placeHi = null;
+function unhighlightPlace() {
+  if (placeHi) { placeHi._icon && placeHi._icon.querySelector(".dot")?.classList.remove("dot-on"); placeHi.setZIndexOffset(0); placeHi = null; }
+  placeSel = null;
+}
+function openPlace(p, fromHash) {
+  unhighlightPlace();
+  clearRoute();
+  showView("place");
+  placeSel = p;
+  const det = placeDetail(p);
+  document.getElementById("view-place").innerHTML = det.body;
+  const ph = document.getElementById("placeHead");
+  ph.innerHTML = det.head;
+  ph.querySelector("[data-back]").addEventListener("click", () => { showView("nearby"); routeLayer.clearLayers(); });
+  setSheet(sheet.dataset.state);
+  if (!GROUPS[p.g].on) document.querySelector(`.chip[data-g="${p.g}"]`)?.click();
+  placeHi = p._marker;
+  placeHi.setZIndexOffset(1500);
+  // The marker's element only exists once it's on the map; restyle it after the move if needed.
+  const mark = () => placeHi && placeHi === p._marker && placeHi._icon && placeHi._icon.querySelector(".dot").classList.add("dot-on");
+  mark();
+  L.polyline([[D.home.lat, D.home.lon], [p.lat, p.lon]], { color: "#ff6a2b", weight: 3, dashArray: "2 8", lineCap: "round", interactive: false }).addTo(routeLayer);
+  if (isMobile()) setSheet("half");
+  flyVisible([p.lat, p.lon], Math.max(fromHash ? 18 : map.getZoom(), 17));
+  map.once("moveend", mark);
+  setHash();
+}
+
+function renderChips() {
+  const counts = {};
+  D.places.forEach(p => counts[p.g] = (counts[p.g] || 0) + 1);
+  const box = document.getElementById("chips");
+  box.innerHTML = Object.entries(GROUPS).filter(([g]) => counts[g]).map(([g, v]) =>
+    `<button type="button" class="chip" data-g="${g}" aria-pressed="${v.on}">${v.icon} ${v.label} <span>${counts[g]}</span></button>`).join("");
+  box.addEventListener("click", e => {
+    const b = e.target.closest("[data-g]");
+    if (!b) return;
+    const g = b.dataset.g;
+    GROUPS[g].on = !GROUPS[g].on;
+    b.setAttribute("aria-pressed", GROUPS[g].on);
+    if (GROUPS[g].on) placeLayers[g].addTo(map); else map.removeLayer(placeLayers[g]);
+    renderPlaces();
+  });
+}
+
+function renderPlaces() {
+  const q = document.getElementById("placeSearch").value.trim().toLowerCase();
+  const list = D.places.filter(p => GROUPS[p.g].on && (!q || (p.name + " " + p.label + " " + (p.cuisine || "")).toLowerCase().includes(q)));
+  document.getElementById("placeCount").textContent = `${list.length} place${list.length === 1 ? "" : "s"} within ${D.radius} m (about 2 blocks), closest first`;
+  document.getElementById("placeList").innerHTML = list.map(p => `
+    <li><button type="button" class="pitem" data-i="${p._i}">
+      <span class="dot dot-${p.g}" aria-hidden="true">${GROUPS[p.g].icon}</span>
+      <span class="ptext"><span class="pname">${esc(p.name)}</span>
+        <span class="pmeta">${statusBadge(p)}${esc(p.label)}${p.cuisine ? " · " + esc(p.cuisine) : ""}${p.addr ? " · " + esc(p.addr) : ""}</span></span>
+      <span class="pdist">${walkMin(p.m * 1.25)} min</span>
+    </button></li>`).join("") || '<li class="empty">Nothing matches. Try turning on more categories.</li>';
+}
+
+document.getElementById("placeList").addEventListener("click", e => {
+  const b = e.target.closest("[data-i]");
   if (!b) return;
-  ticked[b.t] = e.target.checked;
-  try { localStorage.setItem(KEY, JSON.stringify(ticked)); } catch (err) {}
+  openPlace(D.places[+b.dataset.i]);
 });
 </script>
-<script src="theme.js"></script>
+
 </body>
 </html>
