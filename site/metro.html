@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Paris Metro</title>
+<meta name="description" content="Metro and RER lines linking Sacré-Cœur, the Arc de Triomphe, the Eiffel Tower, the Catacombs and the Panthéon">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✈</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="map-page metro-page">
+<header class="topbar">
+  <a class="brand" href="./">Paris<span class="brand-sub"> · Dec 2–7</span></a>
+  <nav class="seg" aria-label="Pages">
+    <a href="./">Map</a>
+    <a href="pass.html">Museum Pass</a>
+    <a href="metro.html" aria-current="page">Metro</a>
+  </nav>
+  <button class="theme-btn" id="themeBtn" type="button" aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
+</header>
+
+<div class="app" id="app">
+  <div id="map" aria-label="Metro map linking five Paris sights"></div>
+
+  <aside class="mpanel" id="sheet" data-state="half">
+    <div class="sheet-head" id="sheetHead">
+      <div class="grabber" aria-hidden="true"></div>
+      <div class="pass-title">
+        <h1>Metro between the sights</h1>
+        <p>Sacré-Cœur · Arc de Triomphe · Eiffel Tower · Catacombs · Panthéon</p>
+      </div>
+      <div class="chips" id="filters" role="group" aria-label="Show lines">
+        <button type="button" class="chip" data-g="all" aria-pressed="true">All lines</button>
+        <button type="button" class="chip" data-g="loop" aria-pressed="false">The loop</button>
+        <button type="button" class="chip" data-g="home" aria-pressed="false">From the Airbnb</button>
+      </div>
+    </div>
+
+    <div class="sheet-body" id="sheetBody">
+      <h2 class="tier">The loop: 5 sights on 3 lines</h2>
+      <ol class="legs" id="loop"></ol>
+      <p class="dim small-note">Each ride is one €2.55 ticket, changes included. Tap a step to see it on the map.</p>
+
+      <h2 class="tier">From the Airbnb · Filles du Calvaire <span class="mline inline" style="--c:#E19BDF">8</span>, 4 min walk</h2>
+      <ol class="legs" id="home"></ol>
+
+      <h2 class="tier">Nearest station to each sight</h2>
+      <ul class="legs" id="near"></ul>
+
+      <p class="mfoot">Lines are drawn station to station, so they're approximate. Times assume ~1.8 min per stop plus 4 min per change. Station locations © OpenStreetMap contributors, basemap © Esri.</p>
+    </div>
+  </aside>
+
+  <div class="print-card" id="printCard" hidden></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="app.js"></script>
+<script>
+const STOP_MIN = 1.8, CHANGE_MIN = 4;
+const PRINT = new URLSearchParams(location.search).has("print");
+if (PRINT) document.body.classList.add("print");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+let D, map, lineLayers = {}, legLayer, group = "all";
+const badge = (id, cls = "") => `<span class="mline ${cls}" style="--c:${D.lines[id].color};color:${D.lines[id].text}">${id}</span>`;
+const sight = id => D.sights.find(s => s.id === id);
+const segment = (line, a, b) => {
+  const st = D.lines[line].stops, i = st.indexOf(a), j = st.indexOf(b);
+  return (i <= j ? st.slice(i, j + 1) : st.slice(j, i + 1).reverse()).map(s => D.stations[s]);
+};
+
+fetch("data/metro.json").then(r => r.json()).then(init)
+  .catch(err => { console.error(err); document.getElementById("loop").innerHTML = '<li class="empty">Couldn\'t load the metro data. Try refreshing.</li>'; });
+
+function init(data) {
+  D = data;
+  map = L.map("map", { zoomControl: !isMobile() && !PRINT, zoomSnap: 0.25, attributionControl: !PRINT }).setView([48.862, 2.33], 13);
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+    { maxZoom: 16, attribution: "Basemap © Esri" }).addTo(map);
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+    { maxZoom: 16, opacity: 0.6 }).addTo(map);
+
+  // Lines: the loop thick, the Airbnb connections thinner.
+  Object.entries(D.lines).forEach(([id, l]) => {
+    const pts = l.stops.map(s => D.stations[s]);
+    const loop = l.group === "loop";
+    lineLayers[id] = L.layerGroup([
+      L.polyline(pts, { color: "#fff", weight: loop ? 11 : 8, opacity: 1, lineCap: "round", lineJoin: "round", interactive: false }),
+      L.polyline(pts, { color: l.color, weight: loop ? 7 : 4.5, opacity: 1, lineCap: "round", lineJoin: "round", interactive: false }),
+    ]).addTo(map);
+  });
+
+  // Walking links from each sight to its station.
+  D.sights.forEach(s => L.polyline([s.ll, D.stations[s.station]], { color: "#555", weight: 2.5, dashArray: "2 6", lineCap: "round", interactive: false }).addTo(map));
+  L.polyline([[D.home.lat, D.home.lon], D.stations[D.home.station]], { color: "#555", weight: 2.5, dashArray: "2 6", lineCap: "round", interactive: false }).addTo(map);
+
+  // Stations: interchanges get the classic white circle with a dark ring.
+  // Sight labels already name their station; label the transfer points separately.
+  const sightStations = new Set(D.sights.map(s => s.station));
+  const LABEL_DIR = { "Strasbourg – Saint-Denis": "top", "Abbesses": "left", "Concorde": "bottom", "Madeleine": "top", "Saint-Michel": "right", "École Militaire": "right", "Trocadéro": "right" };
+  Object.entries(D.stations).forEach(([name, ll]) => {
+    const lines = D.linesAt[name];
+    const inter = lines.length > 1;
+    const m = L.circleMarker(ll, { radius: inter ? 6 : 3.5, color: inter ? "#1c1b19" : D.lines[lines[0]].color, weight: inter ? 2.5 : 2, fillColor: "#fff", fillOpacity: 1 })
+      .bindTooltip(`${esc(name)} ${lines.map(id => badge(id, "tiny")).join("")}`, {
+        direction: LABEL_DIR[name] || "right", offset: name === "Strasbourg – Saint-Denis" ? [36, -6] : LABEL_DIR[name] === "left" ? [-6, 0] : LABEL_DIR[name] === "top" ? [0, -6] : LABEL_DIR[name] === "bottom" ? [0, 6] : [6, 0],
+        className: "st-tip" + (LABEL_DIR[name] ? " key" : ""), permanent: !!LABEL_DIR[name] && !sightStations.has(name) })
+      .addTo(map);
+    m.lines = lines;
+  });
+
+  D.sights.forEach(s => L.marker(s.ll, {
+    icon: L.divIcon({ className: "", html: `<div class="m-sight"><span class="m-ico">${s.icon}</span><span class="m-name">${esc(s.name)}<small>${esc(s.station)} ${D.linesAt[s.station].map(id => badge(id, "tiny")).join("")}</small></span></div>`, iconSize: [40, 40], iconAnchor: [20, 20] }),
+    zIndexOffset: 1000, keyboard: false,
+  }).addTo(map).on("click", () => openSight(s.id)));
+  L.marker([D.home.lat, D.home.lon], {
+    icon: L.divIcon({ className: "", html: '<div class="m-sight home"><span class="m-ico">🏠</span><span class="m-name">Our Airbnb</span></div>', iconSize: [40, 40], iconAnchor: [20, 20] }),
+    zIndexOffset: 1100, interactive: false,
+  }).addTo(map);
+  legLayer = L.layerGroup().addTo(map);
+
+  renderLists();
+  if (PRINT) renderPrintCard();
+  document.getElementById("filters").addEventListener("click", e => {
+    const b = e.target.closest("[data-g]");
+    if (!b) return;
+    group = b.dataset.g;
+    document.querySelectorAll("#filters .chip").forEach(c => c.setAttribute("aria-pressed", c === b));
+    applyGroup();
+  });
+  if (!PRINT) setSheet(isMobile() ? "peek" : "half");
+  // Transfer-station labels only once there's room for them.
+  const labels = () => document.getElementById("map").classList.toggle("far-labels", !PRINT && map.getZoom() < 13.5);
+  map.on("zoomend", labels);
+  fitAll();
+  labels();
+}
+
+function applyGroup() {
+  legLayer.clearLayers();
+  Object.entries(D.lines).forEach(([id, l]) => {
+    const on = group === "all" || l.group === group;
+    lineLayers[id].eachLayer(p => p.setStyle({ opacity: on ? 1 : 0.12 }));
+  });
+}
+
+function fitAll() {
+  const pts = D.sights.map(s => s.ll).concat([[D.home.lat, D.home.lon]]);
+  const bottom = PRINT ? document.getElementById("printCard").offsetHeight + 30 : sheetCover() + 70;
+  // Generous side padding so the sight labels (centred under each icon) stay on screen.
+  map.fitBounds(pts, { paddingTopLeft: [PRINT ? 110 : 80, PRINT ? 60 : 40], paddingBottomRight: [PRINT ? 120 : 80, bottom] });
+}
+
+function mins(rides) {
+  return Math.round(rides.reduce((t, r) => t + r.stops * STOP_MIN, 0) + (rides.length - 1) * CHANGE_MIN);
+}
+
+function renderLists() {
+  document.getElementById("loop").innerHTML = D.loop.map((g, i) => `
+    <li><button type="button" class="leg" data-leg="${i}">
+      <span class="leg-n">${i + 1}</span>
+      <span class="leg-main"><b>${esc(sight(g.from).name)} → ${esc(sight(g.to).name)}</b>
+        <span>${badge(g.line)} ${esc(g.a)} → ${esc(g.b)} · ${g.stops} stops · ~${mins([g])} min</span>
+        <span class="dim">Toward ${esc(g.dir)}</span></span>
+    </button></li>`).join("");
+  document.getElementById("home").innerHTML = D.fromHome.map((h, i) => {
+    const rides = h.rides.map(r => ({ line: r[0], a: r[1], b: r[2], dir: r[3], stops: r[4] }));
+    return `<li><button type="button" class="leg" data-home="${i}">
+      <span class="leg-n ico">${sight(h.to).icon}</span>
+      <span class="leg-main"><b>${esc(sight(h.to).name)}</b>
+        <span>${rides.map(r => `${badge(r.line)} to ${esc(r.b)}`).join(" → ")} · ~${mins(rides)} min</span>
+        <span class="dim">${rides.length > 1 ? `Change at ${esc(rides[0].b)}` : "No changes"}${h.note ? ". " + esc(h.note) : ""}</span></span>
+    </button></li>`;
+  }).join("");
+  document.getElementById("near").innerHTML = D.sights.map(s => `
+    <li class="near"><span class="leg-n ico">${s.icon}</span>
+      <span class="leg-main"><b>${esc(s.name)}</b>
+        <span>${esc(s.station)} ${D.linesAt[s.station].map(id => badge(id)).join("")} · walk ${esc(s.walk)}</span>
+        <span class="dim">${esc(s.alt)}</span></span></li>`).join("");
+  document.getElementById("sheetBody").addEventListener("click", e => {
+    const b = e.target.closest("[data-leg],[data-home]");
+    if (!b) return;
+    document.querySelectorAll(".leg").forEach(x => x.classList.toggle("on", x === b));
+    if (b.dataset.leg) {
+      const g = D.loop[+b.dataset.leg];
+      showRides([{ line: g.line, a: g.a, b: g.b }], [sight(g.from).ll, sight(g.to).ll]);
+    } else {
+      const h = D.fromHome[+b.dataset.home];
+      showRides(h.rides.map(r => ({ line: r[0], a: r[1], b: r[2] })), [[D.home.lat, D.home.lon], sight(h.to).ll]);
+    }
+  });
+}
+
+function showRides(rides, ends) {
+  legLayer.clearLayers();
+  Object.values(lineLayers).forEach(l => l.eachLayer(p => p.setStyle({ opacity: 0.18 })));
+  let pts = ends.slice();
+  rides.forEach(r => {
+    const seg = segment(r.line, r.a, r.b);
+    L.polyline(seg, { color: "#1c1b19", weight: 14, opacity: 0.25, lineCap: "round", interactive: false }).addTo(legLayer);
+    L.polyline(seg, { color: D.lines[r.line].color, weight: 9, lineCap: "round", interactive: false }).addTo(legLayer);
+    pts = pts.concat(seg);
+  });
+  map.fitBounds(pts, { paddingTopLeft: [40, 40], paddingBottomRight: [40, sheetCover() + 30], maxZoom: 15 });
+}
+
+function openSight(id) {
+  const i = D.fromHome.findIndex(h => h.to === id);
+  const btn = document.querySelector(`[data-home="${i}"]`);
+  if (isMobile() && sheet.dataset.state === "peek") setSheet("half");
+  if (btn) { btn.click(); btn.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+}
+
+// Static legend for the shareable image.
+function renderPrintCard() {
+  const card = document.getElementById("printCard");
+  card.hidden = false;
+  card.innerHTML = `
+    <div class="pc-kicker">Paris · getting between the sights</div>
+    <div class="pc-title">One loop, three lines</div>
+    <ol class="pc-legs">${D.loop.map((g, i) => `<li><span class="pc-n">${i + 1}</span>${badge(g.line)}<b>${esc(sight(g.from).name)} → ${esc(sight(g.to).name)}</b><span>${esc(g.a)} → ${esc(g.b)} · ${g.stops} stops · ~${mins([g])} min</span></li>`).join("")}</ol>
+    <div class="pc-sub">From the Airbnb (Filles du Calvaire ${badge("8")})</div>
+    <div class="pc-home">${D.fromHome.map(h => `<span><b>${esc(sight(h.to).name)}</b> ${h.rides.map(r => badge(r[0])).join("→")}</span>`).join("")}</div>
+    <div class="pc-foot">Every ride is one €2.55 ticket, changes included · Dashed = walk to the station</div>`;
+}
+</script>
+</body>
+</html>
