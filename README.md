@@ -1,13 +1,12 @@
 # wheretogo
 Where I currently want to go in the world
 
-## Paris · Dec 2 – 7, 2026
+A vintage travel-poster search: type a city or country, blast off in a rocket, spin the globe to it, and land on a map with postcards of the top things to do. Published with GitHub Pages from `site/`.
 
-Trip site published with GitHub Pages from `site/`:
+- `site/index.html`, `site/style.css`, `site/app.js`: the whole site.
+- `site/data/destinations.json`: about 40 curated destinations, six things to do each, with coordinates and photos from Wikipedia.
+- `site/data/countries-110m.json` and `site/vendor/`: world map (Natural Earth via world-atlas), d3, topojson-client and Leaflet.
 
-- `site/index.html`: Paris map around the Airbnb (130 Rue de Turenne), with walking and metro routes to the main sights and nearby cafés and shops. Data is in `site/data/paris-map.json` (places, routes and stations from OpenStreetMap). `map.html` redirects here.
-- `site/pass.html`: every site the Paris Museum Pass covers, most popular first, with which need a timeslot booked ahead, on a map. Data is in `site/data/museum-pass.json`.
-- `site/metro.html`: metro/RER lines linking Sacré-Cœur, the Arc de Triomphe, the Eiffel Tower, the Catacombs and the Panthéon, plus routes from the Airbnb. Data is in `site/data/metro.json`. `metro.html?print` renders the shareable image.
-- `site/app.js` and `site/styles.css` are shared by both pages.
+Searching anywhere else uses Photon (OpenStreetMap) for place suggestions, Nominatim as a fallback, and Wikipedia for nearby sights. Basemap: Esri / National Geographic.
 
 Push to `main` to redeploy.
