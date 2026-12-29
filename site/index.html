@@ -44,6 +44,11 @@
         <ul class="results" id="results" role="listbox" hidden></ul>
       </form>
       <div class="tags" id="tags" aria-label="Popular destinations"></div>
+      <button type="button" class="passport-btn" id="passportBtn" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.6 2.4 2.6 13.6 0 16M12 4c-2.6 2.4-2.6 13.6 0 16"/></svg>
+        <span class="pb-word">My passport</span>
+        <span class="pb-count" id="passportCount"></span>
+      </button>
     </div>
 
     <svg class="hills" viewBox="0 0 1440 300" preserveAspectRatio="none" aria-hidden="true">
@@ -86,6 +91,11 @@
     <span class="greet">Greetings from</span>
     <h2 id="placeName"></h2>
     <p id="placeTag"></p>
+    <div class="mark" id="mark" role="group" aria-label="Add to your passport">
+      <button type="button" data-status="want" aria-pressed="false"><span aria-hidden="true">♥</span> Want to go</button>
+      <button type="button" data-status="been" aria-pressed="false"><span aria-hidden="true">✓</span> Been there</button>
+    </div>
+    <span class="visited-stamp" aria-hidden="true">Visited</span>
   </header>
 
   <button class="back" id="back" type="button" aria-label="New destination"><span aria-hidden="true">✈</span><span class="back-text"> New destination</span></button>
@@ -94,9 +104,34 @@
   <p class="credit">Photos &amp; sights: Wikipedia · Map: Esri, National Geographic, Garmin, HERE, OpenStreetMap contributors</p>
 </main>
 
+<div class="passport" id="passport" role="dialog" aria-modal="true" aria-labelledby="ppHead" hidden>
+  <div class="pp-veil" data-close></div>
+  <div class="pp-book">
+    <div class="pp-cover">
+      <p class="pp-kicker">Where To Go</p>
+      <h2 id="ppHead">My passport</h2>
+      <p class="pp-count" id="ppCount"></p>
+      <canvas id="ppGlobe" aria-label="Globe with your saved places. Drag to turn it."></canvas>
+      <p class="pp-legend"><span class="lg want"></span>Want to go <span class="lg been"></span>Been there</p>
+    </div>
+    <div class="pp-page">
+      <div class="pp-tabs" id="ppTabs" role="tablist"></div>
+      <ul class="pp-list" id="ppList"></ul>
+      <div class="pp-foot">
+        <button type="button" class="pp-share" id="ppShare">Share my list</button>
+        <button type="button" class="pp-share" id="ppAddAll" hidden>Add all to my passport</button>
+        <input class="pp-link" id="ppLink" readonly aria-label="Link to your list" hidden>
+      </div>
+    </div>
+    <button type="button" class="pp-close" id="ppClose" data-close aria-label="Close the passport">✕</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
 <script src="vendor/d3.min.js"></script>
 <script src="vendor/topojson-client.min.js"></script>
 <script src="vendor/leaflet.js"></script>
 <script src="app.js"></script>
+<script src="passport.js"></script>
 </body>
 </html>
