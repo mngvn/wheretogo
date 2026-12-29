@@ -34,6 +34,7 @@ Promise.all([
   BORDERS = topojson.mesh(atlas, atlas.objects.countries, (a, b) => a !== b);
   LAND = topojson.feature(atlas, atlas.objects.land || atlas.objects.countries);
   renderTags();
+  Passport.ready();
   const id = location.hash.slice(1);
   const d = DEST.find(x => x.id === id);
   if (d) setTimeout(() => launch(fromCurated(d)), 400);
@@ -350,7 +351,8 @@ function drawGlobe(rot, scale, place, t, ring) {
     gx.save(); gx.globalAlpha = .55 * ring; gx.strokeStyle = "#fbf1dc"; gx.lineWidth = 1.5; gx.setLineDash([2, 9]);
     gx.beginPath(); gx.ellipse(cx, cy, scale * 1.45, scale * .42, -.32, 0, Math.PI); gx.stroke(); gx.restore();
   }
-  // Destination pin
+  // Places in your passport, then the destination on top
+  Passport.pins(gx, proj, rot, 4);
   const visible = d3.geoDistance([place.lon, place.lat], [-rot[0], -rot[1]]) < Math.PI / 2;
   if (visible) {
     const [px, py] = proj([place.lon, place.lat]);
@@ -429,6 +431,8 @@ async function showExplore(place, thingsP) {
   $("placeName").textContent = place.name;
   $("placeTag").textContent = place.sub || "";
   $("cards").innerHTML = "";
+  things = [];
+  Passport.syncExplore();
   markerLayer.clearLayers(); markers = [];
   if (place.bbox) map.fitBounds(place.bbox, { ...padding(), animate: false, maxZoom: place.curated ? 15 : 13 });
   else map.setView([place.lat, place.lon], place.kind === "country" ? 5 : 11, { animate: false });
@@ -461,8 +465,12 @@ function renderCards(place, offline) {
       <span class="stamp">Par<br>avion<br>★</span>
       <h3>${esc(t.name)}</h3>
       <p>${esc(t.blurb)}</p>
-      ${t.url ? `<a href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">Read more ↗</a>` : ""}
+      <div class="card-foot">
+        ${t.url ? `<a href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">Read more ↗</a>` : "<span></span>"}
+        ${Passport.cardButton()}
+      </div>
     </article>`).join("");
+  Passport.syncExplore();
   box.querySelectorAll(".card").forEach((c, i) => setTimeout(() => c.classList.add("in"), 500 + i * 140));
 
   things.forEach((t, i) => {
@@ -475,13 +483,13 @@ function renderCards(place, offline) {
 }
 
 $("cards").addEventListener("click", e => {
-  if (e.target.closest("a")) return;
+  if (e.target.closest("a, .save")) return;
   const c = e.target.closest(".card[data-i]");
   if (c) focusThing(+c.dataset.i, false);
 });
 $("cards").addEventListener("keydown", e => {
   const c = e.target.closest(".card[data-i]");
-  if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); focusThing(+c.dataset.i, false); }
+  if (c && e.target === c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); focusThing(+c.dataset.i, false); }
 });
 
 function focusThing(i, fromMap) {
