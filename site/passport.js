@@ -107,6 +107,8 @@ const Passport = (() => {
 
   function open(mode) {
     if (mode !== "shared") shared = null;
+    const list = shared || saved;              // open on a page that has something on it
+    if (!list.some(p => p.status === tab) && list.length) tab = tab === "want" ? "been" : "want";
     dlg.hidden = false;
     requestAnimationFrame(() => dlg.classList.add("on"));
     renderBook();
@@ -322,7 +324,7 @@ const Passport = (() => {
       saved = saved.map(e => ({ ...e, id: e.id && DEST.some(d => d.id === e.id) ? e.id : null }));
       if (location.hash.startsWith("#list=")) {
         const list = decode(location.hash.slice(6));
-        if (list && list.length) { shared = list; tab = list.some(p => p.status === "want") ? "want" : "been"; open("shared"); }
+        if (list && list.length) { shared = list; open("shared"); }
         else history.replaceState(null, "", location.pathname);
       }
     },
